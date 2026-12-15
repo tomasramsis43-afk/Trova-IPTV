@@ -99,7 +99,7 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
-    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
 
     // Installs the app's Baseline Profile (and the Compose / Media3 library profiles) on sideloaded installs too,
     // where the Play Store would otherwise do it: faster start-up and smoother first scrolling.
