@@ -122,7 +122,11 @@ fun SetupScreen(vm: AppViewModel) {
         GlassDialog(S(R.string.a_322b1c4a), onDismiss = { vm.stopPairing() }) {
             QrCode(u)
             Spacer(Modifier.height(10.dp))
-            Text(u, fontSize = 12.sp, color = TextSecondary)
+            Text(u.substringBefore('#').let { base ->
+                val root = base.indexOf("://").let { if (it < 0) 0 else it + 3 }
+                val slash = base.indexOf('/', root)
+                if (slash < 0) base else base.substring(0, slash)
+            }, fontSize = 12.sp, color = TextSecondary)
             Spacer(Modifier.height(10.dp))
             MBtn(S(R.string.a_e776b020), filled = false) { vm.stopPairing() }
         }

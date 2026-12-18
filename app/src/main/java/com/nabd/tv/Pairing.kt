@@ -3,7 +3,6 @@ package com.nabd.tv
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -23,7 +22,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
-import java.net.URLDecoder
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -33,6 +32,9 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
     @Volatile private var server: ServerSocket? = null
     @Volatile private var token = ""
     @Volatile private var expiresAt = 0L
+    @Volatile private var key = ByteArray(0)
+    /** Set by the first page load. Later requests must come from that phone, so a sniffed path cannot be reused. */
+    @Volatile private var clientIp: String? = null
     private val consumed = AtomicBoolean(false)
 
     private companion object {
@@ -41,7 +43,7 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
         const val MAX_BODY_BYTES = 8192
     }
 
-    /** Address the phone should open, or null when the device has no LAN address. */
+    /** Full address for the QR, including the fragment key. The fragment is not a secret on the TV screen; it must not be sent on the wire. */
     var url: String? = null; private set
 
     private fun newToken(): String = ByteArray(24).also { SecureRandom().nextBytes(it) }
@@ -51,13 +53,23 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
         stop()
         val ip = lanAddress() ?: return null
         token = newToken()
+        val fresh = PairingCrypto.randomKey()
+        key = fresh
         expiresAt = System.currentTimeMillis() + PAIRING_TTL_MS
         consumed.set(false)
         badRequests = 0
-        val ss = (8765..8775).firstNotNullOfOrNull { port -> runCatching { ServerSocket(port, 4, InetAddress.getByName(ip)) }.getOrNull() } ?: return null
+        clientIp = null
+        val ss = (8765..8775).firstNotNullOfOrNull { port -> runCatching { ServerSocket(port, 4, InetAddress.getByName(ip)) }.getOrNull() }
+            ?: run {
+                key.fill(0)
+                key = ByteArray(0)
+                token = ""
+                return null
+            }
         ss.soTimeout = 1000
         server = ss
-        url = "http://$ip:${ss.localPort}/$token"
+        // The key stays after #. Browsers do not transmit the fragment, so the POST can be ciphertext without putting the key on the network.
+        url = "http://$ip:${ss.localPort}/$token#${PairingCrypto.encode(fresh)}"
         Thread {
             while (!ss.isClosed && System.currentTimeMillis() <= expiresAt) {
                 val s = try { ss.accept() } catch (e: SocketTimeoutException) { continue } catch (e: Exception) { break }
@@ -75,6 +87,9 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
         url = null
         token = ""
         expiresAt = 0L
+        clientIp = null
+        key.fill(0)
+        key = ByteArray(0)
         consumed.set(true)
     }
 
@@ -96,6 +111,12 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
             if (b.size() > 4096) return null
             b.write(c)
         }
+    }
+
+    private fun tokenOk(path: String): Boolean {
+        val expect = "/$token"
+        if (token.isEmpty() || path.length != expect.length) return false
+        return MessageDigest.isEqual(path.toByteArray(Charsets.ISO_8859_1), expect.toByteArray(Charsets.ISO_8859_1))
     }
 
     private fun handle(s: Socket) {
@@ -128,8 +149,12 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
         val out = s.getOutputStream()
         fun send(code: String, body: String) {
             val bytes = body.toByteArray()
-            out.write(("HTTP/1.1 $code\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store, max-age=0\r\nPragma: no-cache\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray())
+            out.write(("HTTP/1.1 $code\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store, max-age=0\r\nPragma: no-cache\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray())
             out.write(bytes); out.flush()
+        }
+        fun reject(code: String, body: String) {
+            send(code, body)
+            if (++badRequests >= MAX_BAD_REQUESTS) stop()
         }
         val expectedHost = "${s.localAddress.hostAddress}:${s.localPort}"
         if (System.currentTimeMillis() > expiresAt || consumed.get()) {
@@ -140,19 +165,20 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
             send("400 Bad Request", "Invalid request")
             return
         }
-        if (path != "/$token") {
-            send("404 Not Found", "404")
-            if (++badRequests >= MAX_BAD_REQUESTS) stop()
+        if (!tokenOk(path)) {
+            reject("404 Not Found", "404")
             return
         }
+        val remote = s.inetAddress.hostAddress ?: ""
         when (parts[0]) {
             "POST" -> {
+                val pinned = clientIp
                 val expectedOrigin = "http://$expectedHost"
-                if (origin.isNullOrBlank() || !origin.equals(expectedOrigin, ignoreCase = true)) {
-                    send("403 Forbidden", "Forbidden"); return
+                if (pinned.isNullOrBlank() || pinned != remote || origin.isNullOrBlank() || !origin.equals(expectedOrigin, ignoreCase = true)) {
+                    reject("403 Forbidden", "Forbidden"); return
                 }
-                if (contentType != "application/x-www-form-urlencoded" || len !in 1..MAX_BODY_BYTES) {
-                    send("400 Bad Request", "Invalid form"); return
+                if (contentType != "text/plain" || len !in 1..MAX_BODY_BYTES) {
+                    reject("400 Bad Request", "Invalid form"); return
                 }
                 val buf = ByteArray(len)
                 var n = 0
@@ -160,25 +186,34 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
                     if (System.currentTimeMillis() > deadline) return
                     val r = input.read(buf, n, len - n); if (r < 0) break; n += r
                 }
-                if (n != len || System.currentTimeMillis() > expiresAt || !consumed.compareAndSet(false, true)) {
+                if (n != len || System.currentTimeMillis() > expiresAt) {
                     send("410 Gone", "This pairing link has expired or was already used."); return
                 }
-                val fields = runCatching {
-                    String(buf, Charsets.UTF_8).split('&').take(8).mapNotNull {
-                        val kv = it.split('=', limit = 2)
-                        if (kv.size == 2) URLDecoder.decode(kv[0], "UTF-8") to URLDecoder.decode(kv[1], "UTF-8").trim() else null
-                    }.toMap()
-                }.getOrElse { send("400 Bad Request", "Invalid form"); stop(); return }
-                val allowed = setOf("t", "host", "user", "pass", "url")
-                if (fields.keys.any { it !in allowed } || fields.values.any { it.length > 4096 }) {
-                    send("400 Bad Request", "Invalid form"); stop(); return
+                val packed = PairingCrypto.decode(String(buf, Charsets.UTF_8).trim())
+                buf.fill(0)
+                val plain = packed?.let { PairingCrypto.open(key.copyOf(), it) }
+                packed?.fill(0)
+                val fields = plain?.let { PairingCrypto.fields(String(it, Charsets.UTF_8)) }
+                plain?.fill(0)
+                if (fields == null) {
+                    reject("400 Bad Request", "Invalid form"); return
+                }
+                if (!consumed.compareAndSet(false, true)) {
+                    send("410 Gone", "This pairing link has expired or was already used."); return
                 }
                 send("200 OK", page(S(R.string.x_pair_sent_title), "<p>${S(R.string.x_pair_sent_body)}</p>"))
                 runCatching { onReceived(fields) }
                 stop()
             }
-            "GET" -> send("200 OK", form())
-            else -> send("405 Method Not Allowed", "Method not allowed")
+            "GET" -> {
+                val pinned = clientIp
+                if (pinned != null && pinned != remote) {
+                    reject("403 Forbidden", "Forbidden"); return
+                }
+                if (pinned == null) clientIp = remote
+                send("200 OK", form())
+            }
+            else -> reject("405 Method Not Allowed", "Method not allowed")
         }
     }
 
@@ -186,16 +221,19 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Trova</title>
 <style>body{font-family:system-ui,sans-serif;background:#07090d;color:#fff;margin:0;padding:24px}
 h1{color:#00e5a0}input,select{width:100%;box-sizing:border-box;padding:14px;margin:6px 0 14px;border-radius:10px;border:1px solid #333;background:#121821;color:#fff;font-size:16px}
-button{width:100%;padding:15px;border:0;border-radius:10px;background:#00e5a0;color:#000;font-size:17px;font-weight:700}</style></head>
+button{width:100%;padding:15px;border:0;border-radius:10px;background:#00e5a0;color:#000;font-size:17px;font-weight:700}
+#m{color:#f5c16c;min-height:1.2em}</style></head>
 <body><h1>$title</h1>$body</body></html>"""
 
-    private fun form() = page("Trova", """<form method="post">
+    private fun form() = page("Trova", """<form method="post" action="#" autocomplete="off" onsubmit="try{send(this.querySelector('button'))}catch(e){}return false">
 <label>${S(R.string.x_pair_type)}</label><select name="t" onchange="x(this.value)"><option value="xtream">Xtream Codes</option><option value="m3u">${S(R.string.x_pair_m3u)}</option></select>
-<div id="xt"><label>${S(R.string.x_pair_server)}</label><input name="host" placeholder="http://server:port" autocapitalize="none">
-<label>${S(R.string.x_pair_user)}</label><input name="user" autocapitalize="none"><label>${S(R.string.x_pair_pass)}</label><input name="pass" type="password" autocapitalize="none"></div>
-<div id="m3" style="display:none"><label>${S(R.string.x_pair_m3u)}</label><input name="url" placeholder="http://.../playlist.m3u" autocapitalize="none"></div>
+<div id="xt"><label>${S(R.string.x_pair_server)}</label><input name="host" placeholder="http://server:port" autocapitalize="none" autocomplete="off">
+<label>${S(R.string.x_pair_user)}</label><input name="user" autocapitalize="none" autocomplete="off"><label>${S(R.string.x_pair_pass)}</label><input name="pass" type="password" autocapitalize="none" autocomplete="off"></div>
+<div id="m3" style="display:none"><label>${S(R.string.x_pair_m3u)}</label><input name="url" placeholder="http://.../playlist.m3u" autocapitalize="none" autocomplete="off"></div>
+<p id="m"></p>
 <button type="submit">${S(R.string.x_pair_send)}</button></form>
-<script>function x(v){document.getElementById('xt').style.display=v=='xtream'?'block':'none';document.getElementById('m3').style.display=v=='m3u'?'block':'none'}</script>""")
+<script>function x(v){document.getElementById('xt').style.display=v=='xtream'?'block':'none';document.getElementById('m3').style.display=v=='m3u'?'block':'none'}</script>
+<script>${PairingScript.js}</script>""")
 }
 
 /** Renders [text] as a QR code. */

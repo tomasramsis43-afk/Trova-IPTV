@@ -36,7 +36,9 @@ Builds from before 10 December 2026 uploaded providers without this encryption. 
 The app contains no advertising and no analytics SDK (the Firebase SDK is used only for the optional sign-in and sync; Firebase Analytics is not included). In this build, the developer's device counter is disabled and receives no requests.
 
 ## Local pairing
-When you choose "pair with phone", the TV opens a small HTTP web server on your local network. Its QR link contains a cryptographically random, single-use token that expires after five minutes; the server also checks the Host and same-origin request and closes after a successful submission. **HTTP does not encrypt the form contents on the local network**: only pair devices on a trusted private Wi-Fi/LAN, never on public or shared networks. Stop pairing on the TV if you do not intend to use it.
+When you choose "pair with phone", the TV opens a small web server on your local network for five minutes. The QR code contains a single-use address and, after `#`, an encryption key. Phone browsers do not send that part of the address over the network. The page encrypts the provider login with AES-256-GCM before sending it, so someone who only listens on the Wi-Fi sees ciphertext, not the password. The server accepts the submission only from the phone that opened the page, and only once.
+
+This is not a substitute for a trusted network. The page itself is still delivered over HTTP, so a device that can *modify* traffic on the LAN (not merely listen) could replace the page. Only pair on a private Wi-Fi/LAN you trust, never on public or shared networks, and stop pairing on the TV if you do not intend to use it. Anyone who can see the QR code can submit a provider, which is the point of showing it.
 
 ## Content
 jolo does not provide, host or sell any channels, movies or series. All content comes from the provider you add. You are responsible for having the right to watch it.
