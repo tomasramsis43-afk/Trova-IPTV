@@ -893,4 +893,9 @@
     <string name="home_next_row">التالي: %1$s ▾</string>
     <string name="live_watch">مشاهدة</string>
     <string name="sheet_keys">▲▼ تنقّل · OK تغيير · رجوع إغلاق</string>
+    <string name="player_quality">الجودة</string>
+    <string name="quality_auto">تلقائي</string>
+    <string name="quality_auto_now">تلقائي · %1$s</string>
+    <string name="quality_single">هذا البث متاح بجودة واحدة فقط (%1$s)</string>
+    <string name="quality_unknown">لم تُعرف جودة البث بعد</string>
 </resources>

@@ -155,6 +155,24 @@ fun PlayerSheet(
         SheetOption(if (v == 1f) S(R.string.a_ebca19a0) else "${v}x", v == ui.speed) { actions.setSpeed(v) }
     })
 
+    /** Auto plus every height the stream really offers. A single-quality stream (most live channels) only says which one. */
+    fun qualityChoice() {
+        val qs = player.videoQualities()
+        val nowH = ui.videoH
+        if (qs.size < 2) {
+            val h = qs.firstOrNull()?.height ?: nowH
+            vm.say(if (h > 0) S(R.string.quality_single, qualityLabel(h)) else S(R.string.quality_unknown))
+            return
+        }
+        val manualH = player.manualVideoHeight()
+        val autoLabel = if (nowH > 0) "${S(R.string.quality_auto)} (${qualityLabel(nowH)})" else S(R.string.quality_auto)
+        openChoice(
+            S(R.string.player_quality),
+            listOf(SheetOption(autoLabel, manualH == null) { player.setVideoQuality(null); ui.tracksRev++ }) +
+                qs.map { q -> SheetOption(q.label, manualH == q.height) { player.setVideoQuality(q); ui.tracksRev++ } }
+        )
+    }
+
     fun subtitleChoice() {
         val dropExternal = { if (ui.extSub != null) actions.removeSubtitle() }
         openChoice(
@@ -194,37 +212,44 @@ fun PlayerSheet(
 
     Box(
         // pointerInput (not clickable): a clickable scrim is focusable and trapped the D-pad on a full-screen node.
-        Modifier.fillMaxSize().background(Color(0xB3000000)).pointerInput(Unit) { detectTapGestures { onClose() } }
+        // Light scrim: the video stays visible around the floating panel.
+        Modifier.fillMaxSize().background(Color(0x40000000)).pointerInput(Unit) { detectTapGestures { onClose() } }
             .onPreviewKeyEvent { e ->
                 // Back steps out one level directly from the key (the focused row can no longer swallow it).
                 if (e.key == androidx.compose.ui.input.key.Key.Back) {
                     if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) goBack()
                     true
                 } else false
-            },
-        contentAlignment = Alignment.CenterEnd
+            }
+            .padding(if (LocalDevice.current.tv) 24.dp else 12.dp),
+        // TV: a floating panel at the side; phone / tablet: the same panel near the bottom, under the thumb.
+        contentAlignment = if (LocalDevice.current.tv) Alignment.CenterEnd else Alignment.BottomCenter
     ) {
         Column(
             Modifier
-                .fillMaxHeight()
                 .fillMaxWidth(0.94f)
-                .widthIn(max = 400.dp)
-                .background(Color(0xF506121F), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
-                .border(1.dp, OverlayLine, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                .widthIn(max = if (LocalDevice.current.tv) 420.dp else 520.dp)
+                // Translucent glass: the picture shows through, dark enough that the text stays readable over any scene.
+                .background(SheetGlass, SheetShape)
+                .border(1.dp, Color(0x3DFFFFFF), SheetShape)
                 .pointerInput(Unit) { detectTapGestures { } }   // taps inside never reach the scrim
                 .focusProperties { exit = { FocusRequester.Cancel } }   // remote focus cannot leave the sheet
                 .onFocusChanged { ui.sheetFocused = it.hasFocus }
                 .focusGroup()
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
+            // Centered title with the close button at the end, like the reference menu.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PlayerRoundButton("", size = 38, icon = Ic.Close, description = S(R.string.pc_close)) { onClose() }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(S(R.string.a_30c78ed3), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
-                    Text(ch.name, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
+                Box(Modifier.width(38.dp)) {
+                    if (ui.stats) PlayerRoundButton("", size = 38, active = true, icon = Ic.Stats, description = S(R.string.pc_stats)) { ui.stats = false }
                 }
-                if (ui.stats) PlayerRoundButton("", size = 38, active = true, icon = Ic.Stats, description = S(R.string.pc_stats)) { ui.stats = false }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(S(R.string.a_30c78ed3), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    Text(ch.name, fontSize = 12.sp, color = OverlayText, maxLines = 1)
+                }
+                Spacer(Modifier.width(8.dp))
+                PlayerRoundButton("", size = 38, icon = Ic.Close, description = S(R.string.pc_close)) { onClose() }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -235,7 +260,7 @@ fun PlayerSheet(
 
             if (choice != null) {
                 val c = choice!!
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PlayerRoundButton("", size = 36, icon = Ic.Back, description = S(R.string.pc_back)) { choice = null }
                         Spacer(Modifier.width(10.dp))
@@ -259,25 +284,37 @@ fun PlayerSheet(
                 val hasEpisodes = !live && vm.episodes.any { it.url == ch.url }
                 val subValue = if (!ui.subOn) S(R.string.a_43de6b2e) else ui.textTracks.firstOrNull { it.selected }?.label ?: ui.extSub?.name ?: "—"
                 val audioValue = (ui.audioTracks.firstOrNull { it.selected } ?: ui.audioTracks.firstOrNull())?.label ?: "—"
-                val items = buildList<Triple<String, String, Pair<String, () -> Unit>>> {
-                    add(Triple("⏱", S(R.string.a_1bcf7e91), (if (ui.speed == 1f) "1x" else "${ui.speed}x") to { speedChoice() }))
-                    add(Triple("CC", PlayerTab.Subtitles.label, subValue to { subtitleChoice() }))
-                    add(Triple("♪", S(R.string.tab_subs_audio), audioValue to { audioChoice() }))
-                    add(Triple("▭", PlayerTab.Display.label, ui.aspect.label.substringBefore(' ') to { tab = PlayerTab.Display; home = false }))
-                    if (hasEpisodes) add(Triple("☰", PlayerTab.Episodes.label, "" to { tab = PlayerTab.Episodes; home = false }))
-                    add(Triple("⋯", S(R.string.player_more), "" to { tab = PlayerTab.Playback; home = false }))
+                // Quality: re-read when the tracks change (a new stream, or a quality picked by hand).
+                val qualities = remember(ui.tracksRev, ch.url) { player.videoQualities() }
+                val manualH = remember(ui.tracksRev, ch.url) { player.manualVideoHeight() }
+                val nowH = ui.videoH
+                val qualityValue = when {
+                    manualH != null -> qualityLabel(manualH)
+                    nowH > 0 && qualities.size > 1 -> S(R.string.quality_auto_now, qualityLabel(nowH))
+                    nowH > 0 -> qualityLabel(nowH)
+                    else -> S(R.string.quality_auto)
                 }
-                // One plain list (name · current value); OK opens the choice. Same order as before.
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items.forEachIndexed { i, (_, label, vl) ->
-                        SheetRow(label, if (vl.first.isNotBlank()) vl.first + " ‹" else "‹", focusRequester = if (i == 0) tabFocus else null, rememberClick = false) { vl.second() }
+                val badgeH = manualH ?: nowH
+                val items = buildList {
+                    add(HomeItem(Ic.Display, if (badgeH > 0) qualityBadge(badgeH) else null, S(R.string.player_quality), qualityValue) { qualityChoice() })
+                    add(HomeItem(Ic.Speed, null, S(R.string.a_1bcf7e91), if (ui.speed == 1f) S(R.string.a_e7331441) else "${ui.speed}x") { speedChoice() })
+                    add(HomeItem(Ic.Subtitles, null, PlayerTab.Subtitles.label, subValue) { subtitleChoice() })
+                    add(HomeItem(Ic.Speaker, null, S(R.string.tab_subs_audio), audioValue) { audioChoice() })
+                    add(HomeItem(Ic.Aspect, null, PlayerTab.Display.label, ui.aspect.label.substringBefore(' ')) { tab = PlayerTab.Display; home = false })
+                    if (hasEpisodes) add(HomeItem(Ic.Series, null, PlayerTab.Episodes.label, "") { tab = PlayerTab.Episodes; home = false })
+                    add(HomeItem(Ic.More, null, S(R.string.player_more), "") { tab = PlayerTab.Playback; home = false })
+                }
+                // Icon · name · current value · chevron; OK opens the choice. Same entries as before, plus Quality first.
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    items.forEachIndexed { i, item ->
+                        MenuRow(item.icon, item.badge, item.label, item.value, divider = i > 0, focusRequester = if (i == 0) tabFocus else null, onClick = item.open)
                     }
-                    if (LocalDevice.current.tv) Text(S(R.string.sheet_keys), fontSize = 12.sp, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
+                    if (LocalDevice.current.tv) Text(S(R.string.sheet_keys), fontSize = 12.sp, color = TextMuted, modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp))
                 }
             } else {
                 CompositionLocalProvider(LocalRowFocus provides RowFocus(lastRow, restoreFocus) { lastRow = it }) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(end = 4.dp),
+                    Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(end = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     when (tab) {
@@ -560,6 +597,56 @@ fun PlayerSheet(
                 }
             }
         }
+    }
+}
+
+private val SheetShape = RoundedCornerShape(26.dp)
+private val SheetGlass = Color(0xB81C1F26)
+
+private class HomeItem(val icon: Ic, val badge: String?, val label: String, val value: String, val open: () -> Unit)
+
+/** One row of the settings home: icon (or the quality badge), name, current value and a chevron. */
+@Composable
+private fun MenuRow(
+    icon: Ic,
+    badge: String?,
+    label: String,
+    value: String,
+    divider: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val ink = if (focused) Color(0xFF06121F) else Color.White
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .then(if (divider && !focused) Modifier.drawBehind { drawLine(Color(0x26FFFFFF), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) } else Modifier)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) Color(0xFFEAF7FF) else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
+            if (badge != null) Text(badge, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 1)
+            else NIcon(icon, ink, 24.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(label, modifier = Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+        if (value.isNotBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                value, modifier = Modifier.widthIn(max = 160.dp), fontSize = 14.sp, maxLines = 1,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
+                color = if (focused) Color(0xFF0F766E) else Color(0xB3FFFFFF)
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        NIcon(Ic.Chevron, if (focused) ink else Color(0x8CFFFFFF), 18.dp)
     }
 }
 

@@ -893,4 +893,9 @@
     <string name="home_next_row">Next: %1$s ▾</string>
     <string name="live_watch">Watch</string>
     <string name="sheet_keys">▲▼ move · OK change · Back close</string>
+    <string name="player_quality">Quality</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_auto_now">Auto · %1$s</string>
+    <string name="quality_single">This stream comes in one quality only (%1$s)</string>
+    <string name="quality_unknown">The stream quality isn\'t known yet</string>
 </resources>
