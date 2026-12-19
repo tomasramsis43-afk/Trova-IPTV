@@ -25,11 +25,13 @@ enum class Ic {
     Home, Live, Movies, Series, Guide, Rec, Settings, User, Search, Refresh, Star, Play, Dice, Close, Download,
     Palette, Display, Speaker, Subtitles, Wifi, Profiles, Lock, Bell, Storage, Globe, Remote, Info, Mic,
     // Player and title actions (replace emoji glyphs, which some TV boxes cannot draw)
-    Pause, Back, Stats, Pip, Unlock, Prev, Next, Rewind, Forward, Mute, Loop, ThumbUp, ThumbDown, Aspect, Speed
+    Pause, Back, Stats, Pip, Unlock, Prev, Next, Rewind, Forward, Mute, Loop, ThumbUp, ThumbDown, Aspect, Speed,
+    // Player settings menu rows
+    More, Chevron
 }
 
 /** Icons that point "backwards" and must be mirrored in right-to-left layouts. */
-private val Mirrored = setOf(Ic.Back)
+private val Mirrored = setOf(Ic.Back, Ic.Chevron)
 
 /** One icon family for every screen size: 24-unit grid, 1.8 round strokes (same family as the reference's line icons). */
 @Composable
@@ -178,6 +180,8 @@ fun NIcon(ic: Ic, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) 
                 poly(21f, 15.5f, 21f, 20f, 16.5f, 20f); poly(7.5f, 20f, 3f, 20f, 3f, 15.5f)
             }
             Ic.Speed -> { ring(12f, 13f, 7.5f); line(12f, 13f, 15f, 10f); line(10f, 3.5f, 14f, 3.5f) }
+            Ic.More -> { ring(12f, 12f, 9f); dot(8f, 12f, 1.3f); dot(12f, 12f, 1.3f); dot(16f, 12f, 1.3f) }
+            Ic.Chevron -> poly(9.5f, 6f, 15.5f, 12f, 9.5f, 18f)
         }
     }
 }
