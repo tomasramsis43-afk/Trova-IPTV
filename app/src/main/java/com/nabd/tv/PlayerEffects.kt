@@ -216,19 +216,28 @@ internal fun PlayerCore.EngineEffects() {
                 }
                 val stalled = error.message == "Stalled"                 // the link hung (no data for a long time): do not retry it, switch
                 val hasAlt = vm.hasFailoverCandidate()
+                val maxRetries = if (live) (if (hasAlt) 1 else 2) else if (stalled) (if (hasAlt) 1 else 3) else 5
                 when {
                     error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && behindWindowRetries < 3 -> {
                         // A live playlist can repeatedly expire. Recover a few times, then use the normal failover path.
                         behindWindowRetries++
                         player.seekToDefaultPosition(); player.prepare()
                     }
-                    // With another source available one quick retry is enough; a stalled or repeatedly expired live window is not retried here.
-                    !stalled && error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && retries < (if (hasAlt) 1 else 2) && (code == null || code >= 500) -> {
+                    // Live: with another source available one quick retry is enough; a stalled link is not retried here.
+                    // Movies / episodes: up to 5 retries of the same link with a growing pause (the position is kept, so playback continues
+                    // where it stopped); a stalled link already waited 20-30 s, so it gets fewer. Errors like 401 / 403 / 404 are not retried.
+                    error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && retries < maxRetries &&
+                        (if (live) !stalled && (code == null || code >= 500) else code == null || code >= 500 || code == 408 || code == 429) -> {
                         retries++
-                        // Retrying at once hammers a provider that is already refusing (503 / connection limit): back off.
-                        val wait = if (code != null) (if (hasAlt) 1_000L else retries * 2_000L) else 0L
-                        if (wait > 0) ui.status = S(R.string.a_1e15c4e2)
-                        retryHandler.postDelayed({ runCatching { player.prepare() } }, wait)
+                        if (live) {
+                            // Retrying at once hammers a provider that is already refusing (503 / connection limit): back off.
+                            val wait = if (code != null) (if (hasAlt) 1_000L else retries * 2_000L) else 0L
+                            if (wait > 0) ui.status = S(R.string.a_1e15c4e2)
+                            retryHandler.postDelayed({ runCatching { player.prepare() } }, wait)
+                        } else {
+                            ui.status = S(R.string.x_vod_retry, retries, maxRetries)
+                            retryHandler.postDelayed({ runCatching { player.prepare() } }, VOD_RETRY_WAIT_MS[(retries - 1).coerceIn(0, VOD_RETRY_WAIT_MS.size - 1)])
+                        }
                     }
                     !altUsed && alternate != null -> {
                         altUsed = true; retries = 0
@@ -609,3 +618,6 @@ private val LIVE_RECONNECT_WAITS = longArrayOf(0L, 3_000L, 6_000L, 12_000L)
 
 /** A live channel that has played and then receives no data at all for this long is reopened. */
 private const val LIVE_DEAD_LINK_MS = 6_000L
+
+/** Pause before each retry of a movie / episode link that stopped (1st to 5th retry). */
+private val VOD_RETRY_WAIT_MS = longArrayOf(1_000L, 2_000L, 4_000L, 6_000L, 8_000L)
