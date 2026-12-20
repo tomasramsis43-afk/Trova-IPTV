@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         AppState.foreground = false
+        CloudData.flush(vm.repo)
         vm.syncHomeChannel()   // refresh "on now" on the home-screen row as the viewer goes back to the launcher
     }
 

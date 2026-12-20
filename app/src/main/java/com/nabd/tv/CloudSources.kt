@@ -68,6 +68,13 @@ object CloudSources {
         return SyncCrypto.derive(pass, uid).also { cached = Triple(uid, pass, it) }
     }
 
+    /** The signed-in account id and its encryption keys; shared with [CloudData]. Throws [NotSignedIn] / [NoPassphrase]. */
+    internal fun accountKeys(repo: Repo): Pair<String, SyncCrypto.Keys> {
+        val uid = GoogleAuth.user()?.uid ?: throw NotSignedIn()
+        val pass = passphrase(repo) ?: throw NoPassphrase()
+        return uid to keys(uid, pass)
+    }
+
     /* ── sync ── */
 
     /** Pulls, merges (newest change wins, deletions are kept), and uploads what changed. Returns the merged list. */
@@ -196,6 +203,7 @@ suspend fun AppViewModel.syncAccount(): Boolean {
     val r = try { CloudSources.sync(repo) } finally { syncBusy = false }
     r.onSuccess { list ->
         if (repo.currentSourceId() == null) list.firstOrNull()?.let { switchSource(it) }
+        syncData()                       // favourites, history and groups of the open provider
         say(tx(R.string.sync_done, list.size))
     }.onFailure { reportSyncFailure(it) }
     return r.isSuccess

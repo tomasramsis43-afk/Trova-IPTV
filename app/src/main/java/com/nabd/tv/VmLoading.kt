@@ -177,6 +177,7 @@ fun AppViewModel.setXtream(host: String, user: String, pass: String, cached: Boo
 internal fun AppViewModel.enterSourceData() {
     val id = repo.currentSourceId() ?: return
     if (store.useSource(id)) reloadProfileState()
+    syncDataLater()
 }
 
 fun AppViewModel.editSource(s: SavedSource, name: String, icon: String, color: Int) = repo.editSource(s.id, name, icon, color)
