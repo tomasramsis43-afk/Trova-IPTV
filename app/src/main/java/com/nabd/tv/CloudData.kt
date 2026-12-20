@@ -53,7 +53,7 @@ object CloudData {
             val before = store.exportBackup()
             if (store.syncKey() != key) return false            // the viewer switched provider / profile meanwhile
             applying = true
-            try { store.importBackup(json) } finally { applying = false }
+            try { store.importBackup(json, cloud = true) } finally { applying = false }
             changed = store.exportBackup() != before
         }
 
