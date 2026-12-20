@@ -21,6 +21,15 @@ class Store(private val ctx: Context) {
     private fun prefsFor(id: String, sc: String = scope) =
         if (id == "main" && sc.isEmpty()) g else ctx.getSharedPreferences(prefsName(id, sc), Context.MODE_PRIVATE)
 
+    /** Called after favourites, watch history or custom groups change, so the account sync can upload them (see CloudData). */
+    @Volatile var onDataChanged: (() -> Unit)? = null
+
+    /** Identifies the open provider + profile in a way that is the same on every device ("" when no provider is open yet). */
+    fun syncKey(): String {
+        val src = if (scope.isEmpty()) g.getString("legacyScopeSrc", null) ?: return "" else scope
+        return src + ":" + (g.getString("profileId", "main") ?: "main")
+    }
+
     private fun scopeFor(sourceId: String): String = if (sourceId == g.getString("legacyScopeSrc", null)) "" else sourceId
 
     /**
@@ -457,7 +466,7 @@ class Store(private val ctx: Context) {
     /* ---------- string sets ---------- */
     private val setCache = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()   // read from background threads too
     private fun strSet(k: String): Set<String> = setCache.getOrPut(k) { (p.getStringSet(k, emptySet()) ?: emptySet()).toSet() }
-    private fun putStrSet(k: String, v: Set<String>) { setCache[k] = v.toSet(); p.edit().putStringSet(k, v).apply() }
+    private fun putStrSet(k: String, v: Set<String>) { setCache[k] = v.toSet(); p.edit().putStringSet(k, v).apply(); onDataChanged?.invoke() }
 
     /** "Watch later": a set of "addedAtMillis|url" entries (sets are unordered); [VmLogic.parseWatchLater] gives newest first. */
     val watchLater: List<String> get() = VmLogic.parseWatchLater(strSet("later"))
@@ -618,6 +627,7 @@ class Store(private val ctx: Context) {
                     .put("k", e.kind.name).put("p", e.position).put("d", e.duration).put("t", e.last).put("c", e.count))
             }
             p.edit().putString("history", a.toString()).apply()
+            onDataChanged?.invoke()
         }
     }
 
@@ -849,6 +859,7 @@ class Store(private val ctx: Context) {
         val o = JSONObject()
         m.forEach { (k, v) -> o.put(k, JSONArray(v)) }
         p.edit().putString("customGroups", o.toString()).apply()
+        onDataChanged?.invoke()
     }
 
     /* ---------- playback problems report ---------- */

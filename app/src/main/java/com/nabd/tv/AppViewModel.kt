@@ -389,6 +389,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /* ───────── loading ───────── */
     init {
+        store.onDataChanged = { CloudData.pushLater(repo) }
+        syncDataLater()
         syncTheme()
         RefreshWorker.schedule(app)
         NewEpisodesWorker.schedule(app)
