@@ -403,7 +403,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { androidx.compose.runtime.snapshotFlow { movies }.collect { l -> movieTitleIdx = withContext(Dispatchers.Default) { TmdbCharts.indexOf(l) } } }
         viewModelScope.launch { androidx.compose.runtime.snapshotFlow { series }.collect { l -> seriesTitleIdx = withContext(Dispatchers.Default) { TmdbCharts.indexOf(l) } } }
         refreshInBackgroundIfStale()
-        viewModelScope.launch { while (true) { kotlinx.coroutines.delay(20 * 60_000L); checkUpdate(false) } }
+        viewModelScope.launch { while (true) { kotlinx.coroutines.delay(20 * 60_000L); checkUpdate(false); checkWaitingSeries() } }
+        viewModelScope.launch { kotlinx.coroutines.delay(8_000L); checkWaitingSeries() }
     }
 
     /** Tabs whose VOD list is being fetched right now (prevents duplicate / parallel loads of the same list). */
@@ -491,6 +492,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         rev
         val out = ArrayList<ContinueItem>()
         val seen = HashSet<String>()
+        val waiting = store.contWaiting()
         for (h in history) {
             if (h.kind == Kind.Live) continue
             val meta = store.epMeta(h.url) ?: legacyMeta(h)
@@ -506,7 +508,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val th = historyByUrl[epUrl]
             val picked = cur != null && cur.first != h.url
             val inProgress = th != null && !th.finished && (th.progress > 0.02f || th.position > 15_000L)
-            // The last episode of a series being finished does not remove it from the list; it just stays as it is.
+            // The last known episode was finished: the series leaves the list until a newer episode appears (checkWaitingSeries).
+            if (th?.finished == true && !picked && waiting[meta.seriesUrl] == epUrl) continue
             if (!inProgress && !picked && th?.finished != true) continue
             if (!parental.visible(Channel(-1, m.seriesName, m.seriesUrl, h.logo, h.group))) continue
             out += ContinueItem(

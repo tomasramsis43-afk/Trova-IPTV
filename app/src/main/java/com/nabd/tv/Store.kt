@@ -645,7 +645,7 @@ class Store(private val ctx: Context) {
         saveHist()
     }
 
-    fun clearHistory() { hist().clear(); saveHist(); epMetas().clear(); saveEpMetas(); cursors().clear(); saveCursors() }
+    fun clearHistory() { hist().clear(); saveHist(); epMetas().clear(); saveEpMetas(); cursors().clear(); saveCursors(); p.edit().remove("contwait").apply() }
 
     /** Forgets the watch progress of these items (episode / movie URLs). */
     fun removeHistory(urls: Collection<String>) {
@@ -658,6 +658,7 @@ class Store(private val ctx: Context) {
         val metaKeys = epMetas().filterValues { it.seriesUrl == seriesUrl }.keys
         (episodeUrls + metaKeys).forEach { hist().remove(it); epMetas().remove(it) }
         cursors().remove(seriesUrl)
+        clearContWait(seriesUrl)
         saveHist(); saveEpMetas(); saveCursors()
     }
 
@@ -729,6 +730,26 @@ class Store(private val ctx: Context) {
         val c = cursors(); c.remove(seriesUrl); c[seriesUrl] = episodeUrl to System.currentTimeMillis()
         while (c.size > 300) c.remove(c.keys.first())
         saveCursors()
+    }
+
+    /**
+     * Series whose last known episode was finished (nothing newer in the provider's list): they leave Continue watching and
+     * wait here until a newer episode appears (see checkWaitingSeries). seriesUrl -> url of the finished episode.
+     */
+    fun contWaiting(): Map<String, String> = synchronized(storeLock) {
+        val o = runCatching { JSONObject(p.getString("contwait", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        o.keys().asSequence().associateWith { o.optString(it) }
+    }
+
+    fun setContWait(seriesUrl: String, episodeUrl: String) = synchronized(storeLock) {
+        val m = LinkedHashMap(contWaiting()); m.remove(seriesUrl); m[seriesUrl] = episodeUrl
+        while (m.size > 100) m.remove(m.keys.first())
+        p.edit().putString("contwait", JSONObject(m as Map<*, *>).toString()).apply()
+    }
+
+    fun clearContWait(seriesUrl: String) = synchronized(storeLock) {
+        val m = LinkedHashMap(contWaiting())
+        if (m.remove(seriesUrl) != null) p.edit().putString("contwait", JSONObject(m as Map<*, *>).toString()).apply()
     }
 
     /* ---------- stream health ---------- */

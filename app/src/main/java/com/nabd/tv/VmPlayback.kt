@@ -114,7 +114,8 @@ internal fun AppViewModel.advanceAfterFinish(c: Channel) {
             ?: (if (detail?.url == m.seriesUrl && episodes.isNotEmpty()) episodes else null)
             ?: try { repo.loadEpisodes(sid) } catch (_: Exception) { return@launch }
         epListCache[m.seriesUrl] = eps
-        val t = VmLogic.nextEpisode(eps, c.url) ?: return@launch
+        val t = VmLogic.nextEpisode(eps, c.url)
+        if (t == null) { store.setContWait(m.seriesUrl, c.url); bump(); return@launch }   // last known episode: leave the list until a new one is added
         val still = try { repo.episodeStills(m.seriesName, t.season)[t.num] } catch (_: Exception) { null }
         store.saveEpMeta(t.url, EpMeta(m.seriesUrl, m.seriesName, t.season, t.num, t.title, still ?: VmLogic.episodeImage(t, eps, c.logo)))
         store.setContCursor(m.seriesUrl, t.url)
