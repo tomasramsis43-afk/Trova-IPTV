@@ -131,6 +131,7 @@ fun MainScreen(vm: AppViewModel) {
 private fun StatusStrip(vm: AppViewModel, d: Device) {
     val edge = edgePad(d)
     Column(Modifier.fillMaxWidth().padding(start = edge.start, end = edge.end)) {
+        if (vm.tab == Tab.Home) AccountPrompt(vm)
         vm.update?.let { u ->
             Spacer(Modifier.height(6.dp))
             Row(
@@ -150,6 +151,19 @@ private fun StatusStrip(vm: AppViewModel, d: Device) {
                 vm.healthStatus?.let { Text(tr(R.string.health_status, it), color = Accent, fontSize = 12.sp) }
             }
         }
+    }
+}
+
+/** Home: sign in with the e-mail account (or finish setting up sync) to get saved data back. */
+@Composable
+private fun AccountPrompt(vm: AppViewModel) {
+    val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity ?: return
+    val scope = rememberCoroutineScope()
+    val signedOut = vm.account == null
+    if (!signedOut && CloudSources.hasPassphrase(vm.repo)) return
+    Spacer(Modifier.height(6.dp))
+    MBtn(tr(if (signedOut) R.string.gauth_sign_in else R.string.sync_pass_title), filled = false) {
+        if (signedOut) scope.launch { vm.signInWithGoogleAndSync(act) } else vm.askSyncPassphrase()
     }
 }
 

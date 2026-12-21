@@ -118,6 +118,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var prompt by mutableStateOf<PromptRequest?>(null)
     /** An account sync is running (Settings shows it on the "Sync now" row). */
     var syncBusy by mutableStateOf(false)
+    var account by mutableStateOf(GoogleAuth.user()?.uid)
 
     /* ───────── content ───────── */
     var all by mutableStateOf<List<Channel>>(emptyList()); internal set

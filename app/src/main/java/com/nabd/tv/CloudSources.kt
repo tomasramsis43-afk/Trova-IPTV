@@ -15,6 +15,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -51,16 +52,27 @@ object CloudSources {
     fun hasPassphrase(repo: Repo): Boolean = passphrase(repo) != null
 
     private fun passphrase(repo: Repo): String? =
-        repo.prefs.getString(PASS_PREF, null)?.let { Secret.decOrNull(it) }?.takeIf { it.isNotEmpty() }
+        passPref(repo)?.let { repo.prefs.getString(it, null) }?.let { Secret.decOrNull(it) }?.takeIf { it.isNotEmpty() }
+
+    /** One saved passphrase per account, so signing out and back in does not ask again. */
+    private fun passPref(repo: Repo): String? {
+        val uid = GoogleAuth.user()?.uid ?: return null
+        val key = PASS_PREF + "_" + uid
+        repo.prefs.getString(PASS_PREF, null)?.let { old ->        // saved by an older version
+            repo.prefs.edit().putString(key, old).remove(PASS_PREF).apply()
+        }
+        return key
+    }
 
     fun setPassphrase(repo: Repo, p: String) {
         val e = Secret.encOrNull(p) ?: throw Secret.SecretException("Could not protect the sync passphrase")
-        repo.prefs.edit().putString(PASS_PREF, e).apply()
+        val key = passPref(repo) ?: throw NotSignedIn()
+        repo.prefs.edit().putString(key, e).apply()
         cached = null
     }
 
     fun clearPassphrase(repo: Repo) {
-        repo.prefs.edit().remove(PASS_PREF).apply()
+        passPref(repo)?.let { repo.prefs.edit().remove(it).apply() }
         cached = null
     }
 
@@ -169,14 +181,20 @@ object CloudSources {
 /** Google sign-in, then the encrypted sync. The first time on a device the viewer is asked for the sync passphrase. */
 suspend fun AppViewModel.signInWithGoogleAndSync(activity: Activity): Boolean {
     if (GoogleAuth.signIn(activity).isFailure) { say(tx(R.string.gauth_failed)); return false }
+    account = GoogleAuth.user()?.uid
     if (CloudSources.hasPassphrase(repo)) syncAccount() else askSyncPassphrase()
     return true
 }
 
 suspend fun AppViewModel.signOutGoogle(activity: Activity) {
     LiveSync.stop()
+    // Upload the latest changes before leaving; do not hang when offline.
+    if (CloudSources.hasPassphrase(repo)) withTimeoutOrNull(8_000) {
+        CloudSources.sync(repo)
+        CloudData.sync(repo)
+    }
     GoogleAuth.signOut(activity)
-    CloudSources.clearPassphrase(repo)
+    account = null
 }
 
 /** Asks for the sync passphrase ([change] = replace the one the account uses now). */
