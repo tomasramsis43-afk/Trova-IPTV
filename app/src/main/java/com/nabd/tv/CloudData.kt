@@ -92,6 +92,23 @@ suspend fun AppViewModel.syncData(): Boolean {
     return r.isSuccess
 }
 
+private const val RESUME_SYNC_GAP_MS = 60_000L
+private var lastResumeSync = 0L
+
+/** Pulls providers and viewing data when the app returns to the screen, so changes made on another device show up. */
+fun AppViewModel.syncOnResume() {
+    if (GoogleAuth.user() == null || !CloudSources.hasPassphrase(repo)) return
+    val now = System.currentTimeMillis()
+    if (now - lastResumeSync < RESUME_SYNC_GAP_MS) return
+    lastResumeSync = now
+    viewModelScope.launch {
+        CloudSources.sync(repo).onSuccess { list ->
+            if (repo.currentSourceId() == null) list.firstOrNull()?.let { switchSource(it) }
+        }
+        syncData()
+    }
+}
+
 /** Same, in the background (app start, switching provider). */
 internal fun AppViewModel.syncDataLater() {
     if (GoogleAuth.user() == null || !CloudSources.hasPassphrase(repo)) return

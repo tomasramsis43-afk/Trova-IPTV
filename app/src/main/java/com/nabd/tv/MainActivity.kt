@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { false }
     }
 
-    override fun onStart() { super.onStart(); AppState.foreground = true; vm.checkWaitingSeries() }
+    override fun onStart() { super.onStart(); AppState.foreground = true; vm.checkWaitingSeries(); vm.syncOnResume() }
     override fun onStop() {
         super.onStop()
         AppState.foreground = false

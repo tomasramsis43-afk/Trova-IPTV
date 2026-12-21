@@ -218,7 +218,7 @@ fun SetupScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(18.dp))
                 MBtn(if (vm.loading) S(R.string.a_04218da9) else if (m3u) S(R.string.a_553a5561) else S(R.string.a_c9cbc8b2), modifier = Modifier.fillMaxWidth().height(d.control + 8.dp)) { submit() }
 
-                if (!d.tv && GoogleAuth.user() == null) {
+                if (GoogleAuth.user() == null) {
                     Spacer(Modifier.height(10.dp))
                     MBtn(S(R.string.gauth_sign_in), filled = false, modifier = Modifier.fillMaxWidth()) {
                         (ctx as? android.app.Activity)?.let { act -> gscope.launch { vm.signInWithGoogleAndSync(act) } }

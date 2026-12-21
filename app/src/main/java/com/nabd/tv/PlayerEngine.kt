@@ -250,7 +250,7 @@ fun buildPlayer(ctx: Context, store: Store, live: Boolean): ExoPlayer {
     }
     val load = DefaultLoadControl.Builder()
         .setBufferDurationsMs(minBuf.toInt(), maxBuf.toInt(), playbackBuf.toInt(), rebufferBuf.toInt())
-        .setPrioritizeTimeOverSizeThresholds(true)
+        .setPrioritizeTimeOverSizeThresholds(false)
         .build()
     // Live: wait longer after each recent cut so a shaky connection stops cutting every few seconds.
     val ladderCap = when (profile) { BufferProfile.LowLatency -> 8_000L; BufferProfile.Balanced -> 12_000L; BufferProfile.HighStability -> 18_000L }
