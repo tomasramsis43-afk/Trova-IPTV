@@ -464,9 +464,76 @@ class Store(private val ctx: Context) {
         set(v) = g.edit().putBoolean("prefetchNext", v).apply()
 
     /* ---------- string sets ---------- */
+    private companion object {
+        val STAMPED_SETS = setOf("fav", "pinnedGroups", "hiddenGroups", "hiddenChannels", "liked", "disliked", "later")
+        const val STAMP_KEEP_MS = 90L * 24 * 3600 * 1000
+    }
     private val setCache = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()   // read from background threads too
     private fun strSet(k: String): Set<String> = setCache.getOrPut(k) { (p.getStringSet(k, emptySet()) ?: emptySet()).toSet() }
-    private fun putStrSet(k: String, v: Set<String>) { setCache[k] = v.toSet(); p.edit().putStringSet(k, v).apply(); onDataChanged?.invoke() }
+    private fun putStrSet(k: String, v: Set<String>) {
+        if (k in STAMPED_SETS && !importing) {
+            val old = strSet(k)
+            val st = LinkedHashMap(stamps(k)); val now = System.currentTimeMillis()
+            (v - old).forEach { st[it] = now to true }       // added
+            (old - v).forEach { st[it] = now to false }      // removed: remembered, so the sync does not bring it back
+            saveStamps(k, st)
+        }
+        setCache[k] = v.toSet(); p.edit().putStringSet(k, v).apply(); onDataChanged?.invoke()
+    }
+
+    /*
+     * Sync of removals. For the sets in STAMPED_SETS every change is stamped (item -> time, present?). When two devices are merged the
+     * newest stamp of an item wins, so an item removed on one device is removed on the other instead of coming back; an item without
+     * a stamp (older data) counts as present since time 0. Stamps older than 90 days are dropped.
+     */
+    private var importing = false
+
+    private fun stamps(k: String): Map<String, Pair<Long, Boolean>> = synchronized(storeLock) {
+        val o = runCatching { JSONObject(p.getString("lww_$k", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        o.keys().asSequence().mapNotNull { key -> o.optJSONArray(key)?.let { key to (it.optLong(0) to (it.optInt(1) == 1)) } }.toMap()
+    }
+
+    private fun saveStamps(k: String, m: Map<String, Pair<Long, Boolean>>) = synchronized(storeLock) {
+        val limit = System.currentTimeMillis() - STAMP_KEEP_MS
+        val o = JSONObject()
+        m.forEach { (item, s) -> if (s.first >= limit) o.put(item, JSONArray().put(s.first).put(if (s.second) 1 else 0)) }
+        p.edit().putString("lww_$k", o.toString()).apply()
+    }
+
+    /** Removed history entries (url -> time), so a merge does not bring back what was deleted on another device. */
+    private fun histTombs(): Map<String, Long> = synchronized(storeLock) {
+        val o = runCatching { JSONObject(p.getString("histTomb", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        o.keys().asSequence().associateWith { o.optLong(it) }
+    }
+
+    private fun saveHistTombs(m: Map<String, Long>) = synchronized(storeLock) {
+        val limit = System.currentTimeMillis() - STAMP_KEEP_MS
+        val o = JSONObject(); m.forEach { (u, t) -> if (t >= limit) o.put(u, t) }
+        p.edit().putString("histTomb", o.toString()).apply()
+    }
+
+    private fun tombHistory(urls: Collection<String>) {
+        val m = LinkedHashMap(histTombs()); val now = System.currentTimeMillis()
+        urls.forEach { m[it] = now }
+        saveHistTombs(m)
+    }
+
+    /** Merges one set coming from a backup. From the cloud the newest stamp wins; from a file the items are simply united. */
+    private fun mergeSet(k: String, remote: Set<String>, remoteStamps: Map<String, Pair<Long, Boolean>>, cloud: Boolean) {
+        val local = strSet(k); val ls = stamps(k)
+        val now = System.currentTimeMillis()
+        val out = HashSet<String>(); val ns = LinkedHashMap(ls)
+        if (!cloud) {
+            out += local; out += remote
+            (remote - local).forEach { ns[it] = now to true }
+        } else {
+            val r = SyncMerge.merge(local, ls, remote, remoteStamps)
+            out += r.first; ns.clear(); ns.putAll(r.second)
+        }
+        saveStamps(k, ns)
+        importing = true
+        try { putStrSet(k, out) } finally { importing = false }
+    }
 
     /** "Watch later": a set of "addedAtMillis|url" entries (sets are unordered); [VmLogic.parseWatchLater] gives newest first. */
     val watchLater: List<String> get() = VmLogic.parseWatchLater(strSet("later"))
@@ -645,10 +712,11 @@ class Store(private val ctx: Context) {
         saveHist()
     }
 
-    fun clearHistory() { hist().clear(); saveHist(); epMetas().clear(); saveEpMetas(); cursors().clear(); saveCursors(); p.edit().remove("contwait").apply() }
+    fun clearHistory() { tombHistory(hist().keys.toList()); hist().clear(); saveHist(); epMetas().clear(); saveEpMetas(); cursors().clear(); saveCursors(); p.edit().remove("contwait").apply() }
 
     /** Forgets the watch progress of these items (episode / movie URLs). */
     fun removeHistory(urls: Collection<String>) {
+        tombHistory(urls)
         urls.forEach { hist().remove(it); epMetas().remove(it) }
         saveHist(); saveEpMetas()
     }
@@ -656,6 +724,7 @@ class Store(private val ctx: Context) {
     /** Removes a whole series from Continue watching: all its episodes' progress and its "current episode" marker. */
     fun removeSeriesProgress(seriesUrl: String, episodeUrls: Collection<String>) {
         val metaKeys = epMetas().filterValues { it.seriesUrl == seriesUrl }.keys
+        tombHistory(episodeUrls + metaKeys)
         (episodeUrls + metaKeys).forEach { hist().remove(it); epMetas().remove(it) }
         cursors().remove(seriesUrl)
         clearContWait(seriesUrl)
@@ -914,11 +983,26 @@ class Store(private val ctx: Context) {
         val sp = JSONObject()
         p.all.forEach { (k, v) -> if (v != null && (k.startsWith("intro_") || k.startsWith("sAud_") || k.startsWith("sSub_"))) sp.put(k, v) }
         o.put("seriesPrefs", sp)
+        // removals: stamps of the sets and removed history entries, so the other device removes them too
+        for (k in listOf("liked", "disliked", "later")) o.put(k, JSONArray(strSet(k).toList()))
+        val lw = JSONObject()
+        STAMPED_SETS.forEach { k ->
+            val so = JSONObject()
+            stamps(k).forEach { (item, s) -> so.put(item, JSONArray().put(s.first).put(if (s.second) 1 else 0)) }
+            lw.put(k, so)
+        }
+        o.put("lww", lw)
+        val ht = JSONObject(); histTombs().forEach { (u, t) -> ht.put(u, t) }
+        o.put("htomb", ht)
         return o.toString()
     }
 
-    /** Merges a backup produced by [exportBackup]. Returns false when the text is not a valid backup. */
-    fun importBackup(text: String): Boolean = runCatching {
+    /**
+     * Merges a backup produced by [exportBackup]. Returns false when the text is not a valid backup.
+     * [cloud] = the copy comes from the account sync: removals made on the other device are applied (newest change wins).
+     * A backup file chosen by the user only adds what is missing.
+     */
+    fun importBackup(text: String, cloud: Boolean = false): Boolean = runCatching {
         if (text.length > 5_000_000) return false
         val o = JSONObject(text)
         if (o.optInt("v", 0) !in 1..2) return false
@@ -926,10 +1010,23 @@ class Store(private val ctx: Context) {
             val a = o.optJSONArray(k) ?: return emptySet()
             return (0 until a.length()).map { a.getString(it) }.toSet()
         }
-        favorites = favorites + set("fav")
-        pinnedGroups = pinnedGroups + set("pinnedGroups")
-        hiddenGroups = hiddenGroups + set("hiddenGroups")
-        hiddenChannels = hiddenChannels + set("hiddenChannels")
+        val rl = o.optJSONObject("lww")
+        for (k in STAMPED_SETS) {
+            if (!o.has(k)) continue
+            val rs = rl?.optJSONObject(k)?.let { so ->
+                so.keys().asSequence().mapNotNull { item -> so.optJSONArray(item)?.let { item to (it.optLong(0) to (it.optInt(1) == 1)) } }.toMap()
+            } ?: emptyMap()
+            mergeSet(k, set(k), rs, cloud)
+        }
+        val remoteTombs = o.optJSONObject("htomb")?.let { ht -> ht.keys().asSequence().associateWith { ht.optLong(it) } } ?: emptyMap()
+        if (cloud && remoteTombs.isNotEmpty()) {
+            val mt = LinkedHashMap(histTombs())
+            remoteTombs.forEach { (u, t) -> if (t > (mt[u] ?: 0L)) mt[u] = t }
+            saveHistTombs(mt)
+            val m = hist(); var dropped = false
+            remoteTombs.forEach { (u, t) -> val e = m[u]; if (e != null && t > e.last) { m.remove(u); epMetas().remove(u); dropped = true } }
+            if (dropped) { saveHist(); saveEpMetas() }
+        }
         if (o.has("filterWords")) filterWords = o.getString("filterWords")
         if (o.has("audioLang")) prefAudioLang = o.getString("audioLang")
         if (o.has("subLang")) prefSubLang = o.getString("subLang")
@@ -952,6 +1049,7 @@ class Store(private val ctx: Context) {
                 val e = HistoryEntry(url, j.getString("n"), j.optString("l").ifBlank { null }, j.optString("g"), kind,
                     j.optLong("p"), j.optLong("d"), j.optLong("t"), j.optInt("c"))
                 val old = m[url]
+                if (cloud && (remoteTombs[url] ?: histTombs()[url] ?: 0L) > e.last) continue   // removed on a device since this was watched
                 if (old == null || e.last > old.last) m[url] = e   // keep the most recent progress
             }
             saveHist()
