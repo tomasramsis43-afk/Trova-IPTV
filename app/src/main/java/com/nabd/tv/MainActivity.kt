@@ -40,10 +40,11 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { false }
     }
 
-    override fun onStart() { super.onStart(); AppState.foreground = true; vm.checkWaitingSeries(); vm.syncOnResume() }
+    override fun onStart() { super.onStart(); AppState.foreground = true; vm.checkWaitingSeries(); vm.syncOnResume(); vm.startLiveSync() }
     override fun onStop() {
         super.onStop()
         AppState.foreground = false
+        LiveSync.stop()
         CloudData.flush(vm.repo)
         vm.syncHomeChannel()   // refresh "on now" on the home-screen row as the viewer goes back to the launcher
     }

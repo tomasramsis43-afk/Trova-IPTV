@@ -390,6 +390,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* ───────── loading ───────── */
     init {
         store.onDataChanged = { CloudData.pushLater(repo) }
+        CloudData.onChanged = { key -> viewModelScope.launch { if (store.syncKey() == key) refreshSyncedState() } }
         syncDataLater()
         syncTheme()
         RefreshWorker.schedule(app)
