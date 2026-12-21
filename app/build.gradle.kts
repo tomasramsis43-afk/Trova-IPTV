@@ -13,7 +13,7 @@ if (genProfile) apply(plugin = "androidx.baselineprofile")
 
 android {
     namespace = "com.nabd.tv"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.jolo.tv"   // namespace stays com.nabd.tv (source packages); only the installed app id changes
         minSdk = 24
@@ -68,7 +68,7 @@ ksp {
 }
 
 dependencies {
-    // 1.9.x is the newest line that still compiles with compileSdk 35 / AGP 8.7 (1.10+ is built against compileSdk 36).
+    // 1.10+ is built against compileSdk 36; stay on 1.9.x until media3 is upgraded on purpose.
     val media3 = "1.9.4"
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
@@ -84,7 +84,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.tvprovider:tvprovider:1.0.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
