@@ -2,7 +2,7 @@
 
 _Last updated: 10 December 2026_
 
-jolo is an IPTV / media player that runs on your device. **You do not need an account, and nothing about your viewing is sent to the developer.** Signing in with Google is optional and only used to sync your providers between your own devices, end-to-end encrypted (see below).
+jolo is an IPTV / media player that runs on your device. **You do not need an account, and nothing about your viewing is sent to the developer.** Signing in with Google is optional and only used to sync your providers between your own devices, encrypted (see below).
 
 ## What is stored, and where
 Everything is stored on your device only: your provider login (encrypted with a key held in the Android Keystore), M3U / Xtream / guide links, favourites, watch history, profiles, parental PIN (stored as a salted hash), settings and recordings.
@@ -11,13 +11,10 @@ Android backup is switched off for the app, so this data is not copied to Google
 ## Optional Google sign-in and provider sync
 If you choose **Sign in with Google**, the app uses Google Credential Manager and Firebase Authentication (run by Google) to sign you in. Firebase receives your Google account id, name, e-mail address and profile picture, as for any "Sign in with Google".
 
-Your saved providers are then synced through Google Cloud Firestore, **end-to-end encrypted**:
-- You choose a sync passphrase. It never leaves your device and is not stored by the developer or by Google.
-- On the device, a key is derived from it (PBKDF2-HMAC-SHA256, 150,000 rounds, salted with your account id), and each provider (address, user name, password, name, icon) is encrypted with AES-256-GCM before upload. Document names are keyed hashes, too.
-- Firestore therefore only stores unreadable data plus the time of the last change. Neither the developer nor Google can read your providers.
-- If you forget the passphrase, the synced copy cannot be recovered (your devices keep their own copy).
-- Signing out removes the passphrase from the device. Deleting a provider in the app deletes it from the account too.
-- Watch history, favourites, profiles, PINs and settings are **not** synced.
+Your saved providers and viewing data are then synced through Google Cloud Firestore, encrypted:
+- Each entry is encrypted with AES-256-GCM before upload, with a key derived from your account id. Only your signed-in account can read the entries in the app.
+- This is **not end-to-end encryption**: there is no passphrase, so whoever administers the Firebase project could derive the key and read the data, including provider user names and passwords.
+- Deleting a provider in the app deletes it from the account too.
 
 Builds from before 10 December 2026 uploaded providers without this encryption. When you open the app again with a sync passphrase set, those old entries are re-uploaded encrypted and the unencrypted copies are deleted from the account.
 
@@ -26,7 +23,7 @@ Builds from before 10 December 2026 uploaded providers without this encryption. 
 |---|---|---|
 | Your IPTV provider (Xtream / M3U / guide URLs you add) | Always, to load and play content | Your login, as your provider requires |
 | TMDB, TVmaze, AniList, TheIntroDB, AniSkip, Wikidata / Wikimedia | To show posters, logos, ratings, episode dates and skip-intro markers | Titles / ids being looked up (TMDB also receives the app's API key) |
-| Google (Firebase Authentication, Cloud Firestore) | Only if you sign in with Google | Sign-in: your Google account details. Sync: your providers, end-to-end encrypted (see above) |
+| Google (Firebase Authentication, Cloud Firestore) | Only if you sign in with Google | Sign-in: your Google account details. Sync: your providers and viewing data, encrypted (see above) |
 | Trakt | Only if you connect it | Your Trakt account activity, through Trakt's own sign-in |
 | OpenSubtitles | Only if you enter your key and account | Your key, account and the title being searched |
 | The developer's update service (nabdtv-update-server.onrender.com, hosted on Render), which forwards to GitHub Releases | Update checks and downloads (automatic checks can be turned off in Settings) | A normal HTTPS request; your IP address is visible to the service and its host. No identifier or device data is sent |

@@ -12,11 +12,11 @@ import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
 /**
- * In-app interface language ("ar" default, or "en"). It is a Compose state, so switching re-renders the screens
+ * In-app interface language (the device language until the viewer picks one: "ar" on Arabic devices, otherwise "en"). It is a Compose state, so switching re-renders the screens
  * at once without recreating the activity — playback and user data are untouched.
  */
 object Lang {
-    var code by mutableStateOf("ar"); private set
+    var code by mutableStateOf("en"); private set
     val rtl: Boolean get() = code == "ar"
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("nabd_lang", Context.MODE_PRIVATE)
@@ -26,8 +26,10 @@ object Lang {
 
     fun load(ctx: Context) {
         appCtx = ctx.applicationContext
-        code = prefs(ctx).getString("lang", "ar").takeIf { it == "ar" || it == "en" } ?: "ar"
+        code = prefs(ctx).getString("lang", null).takeIf { it == "ar" || it == "en" } ?: deviceCode()
     }
+
+    private fun deviceCode() = if (Locale.getDefault().language == "ar") "ar" else "en"
 
     fun set(ctx: Context, c: String) {
         if (c != "ar" && c != "en") return
