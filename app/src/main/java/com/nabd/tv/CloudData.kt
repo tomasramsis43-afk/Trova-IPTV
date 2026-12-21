@@ -33,10 +33,16 @@ object CloudData {
     @Volatile private var applying = false
     /** Called (on a background thread) after a pull changed this device's data, so the screens can refresh. */
     @Volatile var onChanged: ((key: String) -> Unit)? = null
+    /** Why the last sync failed (null after a successful one); Settings shows it. */
+    @Volatile var lastError: Throwable? = null
+
+    class TooLarge : Exception("Viewing data is too large to sync")
 
     /** Pull, merge and push now. Returns true when the merge changed this device's data. */
     suspend fun sync(repo: Repo): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching { lock.withLock { syncLocked(repo) } }
+            .onSuccess { lastError = null }
+            .onFailure { lastError = it }
             .onFailure { if (it !is SyncCrypto.WrongKey && it !is CloudSources.NoPassphrase && it !is CloudSources.NotSignedIn) Diag.note("CloudData.sync", it) }
     }
 
@@ -66,7 +72,7 @@ object CloudData {
         // Upload only a real difference, otherwise two listening devices would keep answering each other.
         if (SyncCompare.canonical(now) == remoteForm) return changed
         val sealed = SyncCrypto.seal(keys, now, id)
-        if (sealed.length > MAX_SEALED) { Diag.note("CloudData.push", IllegalStateException("backup too large to sync")); return changed }
+        if (sealed.length > MAX_SEALED) throw TooLarge()
         ref.set(mapOf("v" to 2L, "data" to sealed, "updatedAt" to System.currentTimeMillis())).await()
         return changed
     }

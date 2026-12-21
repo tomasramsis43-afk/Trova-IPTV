@@ -27,8 +27,13 @@ internal fun AppViewModel.doSwitch(id: String) { store.switchProfile(id); reload
 /** Refreshes what a sync can change, without moving the viewer: the open tab, group, search and parental unlock stay. */
 internal fun AppViewModel.refreshSyncedState() {
     favs = store.favorites; liked = store.liked; disliked = store.disliked; history = store.history()
-    bump()
+    laterUrls = store.watchLater
+    val filters = listFilters()
+    if (filters == appliedFilters) bumpShelves() else { appliedFilters = filters; bump() }
 }
+
+internal fun AppViewModel.listFilters(): List<Any> =
+    listOf(store.hiddenChannels, store.hiddenGroups, store.pinnedGroups, store.customGroups(), store.filterWords)
 
 /** Leaving a kids profile needs the PIN (when one is set), so a child cannot hop to an adult profile. */
 fun AppViewModel.switchProfile(id: String) {

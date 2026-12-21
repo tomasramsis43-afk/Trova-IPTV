@@ -899,4 +899,7 @@
     <string name="quality_auto_now">Auto · %1$s</string>
     <string name="quality_single">This stream comes in one quality only (%1$s)</string>
     <string name="quality_unknown">The stream quality isn\'t known yet</string>
+    <string name="sync_data_failed">Watch history did not sync: %1$s</string>
+    <string name="sync_err_rules">Firebase refused the request: Firestore rules are not deployed</string>
+    <string name="sync_err_size">Viewing data is larger than the sync limit</string>
 </resources>

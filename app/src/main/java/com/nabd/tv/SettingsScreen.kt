@@ -594,7 +594,7 @@ private fun AccountPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
             Row2(gUser?.displayName ?: "Google", gUser?.email ?: "")
             val busy = vm.syncBusy          // read first: a finished sync (or a new passphrase) re-draws these rows
             if (CloudSources.hasPassphrase(vm.repo)) {
-                Row2(if (busy) S(R.string.sync_running) else S(R.string.sync_now), S(R.string.sync_e2e)) {
+                Row2(if (busy) S(R.string.sync_running) else S(R.string.sync_now), CloudData.lastError?.let { vm.syncErrorText(it) } ?: S(R.string.sync_e2e)) {
                     if (!busy) gscope.launch { vm.syncAccount() }
                 }
                 Row2(S(R.string.sync_pass_change)) { vm.askSyncPassphrase(change = true) }
