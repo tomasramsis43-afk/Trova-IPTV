@@ -120,6 +120,7 @@ internal fun AppViewModel.advanceAfterFinish(c: Channel) {
         store.saveEpMeta(t.url, EpMeta(m.seriesUrl, m.seriesName, t.season, t.num, t.title, still ?: VmLogic.episodeImage(t, eps, c.logo)))
         store.setContCursor(m.seriesUrl, t.url)
         bump()
+        continueItems.firstOrNull { ci -> ci.episodeUrl == t.url }?.let { ci -> WatchNext.publishNext(ctx, ci) }   // Android TV "next episode" tile
     }
 }
 
@@ -380,6 +381,8 @@ internal fun AppViewModel.playResume(token: String) {
     // token is either an opaque WatchNext key or (older tiles) the raw url
     val h = store.historyOf(token) ?: store.history().firstOrNull { WatchNext.keyOf(it.url) == token }
     if (h != null) { play(histChannel(h)); return }
+    // A "next episode" tile (an episode that has no watch history yet): Continue watching knows it.
+    continueItems.firstOrNull { WatchNext.keyOf(it.episodeUrl) == token }?.let { playContinue(it); return }
     // A live channel tile from the home-screen row (HomeChannel): favourites first, then the whole list.
     val favs = store.favorites
     val c = all.firstOrNull { it.url in favs && WatchNext.keyOf(it.url) == token }

@@ -32,6 +32,12 @@ internal fun AppViewModel.checkWaitingSeries() {
             store.clearContWait(seriesUrl)
             changed = true
         }
-        if (changed) { history = store.history(); bump() }
+        if (changed) {
+            history = store.history(); bump()
+            for ((seriesUrl, _) in waiting) {
+                val ci = continueItems.firstOrNull { it.seriesUrl == seriesUrl } ?: continue
+                if (ci.progress <= 0f) WatchNext.publishNext(ctx, ci)    // Android TV home screen: "next episode" tile
+            }
+        }
     }
 }
