@@ -38,12 +38,12 @@ object LiveSync {
 
 /** (Re)attaches the listeners to the open provider + profile; does nothing when signed out or in the background. */
 fun AppViewModel.startLiveSync() {
-    if (GoogleAuth.user() == null || !CloudSources.hasPassphrase(repo)) return
+    if (!CloudSources.ready()) return
     val key = store.syncKey().takeIf { it.isNotEmpty() } ?: return
     viewModelScope.launch {
         // Key derivation is slow: off the main thread.
         val (uid, id) = withContext(Dispatchers.Default) {
-            runCatching { CloudSources.accountKeys(repo).let { (u, k) -> u to SyncCrypto.docId(k, "data:$key") } }.getOrNull()
+            runCatching { CloudSources.accountKeys().let { (u, k) -> u to SyncCrypto.docId(k, "data:$key") } }.getOrNull()
         } ?: return@launch
         if (!AppState.foreground || store.syncKey() != key) return@launch
         LiveSync.start(

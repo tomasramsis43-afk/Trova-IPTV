@@ -49,7 +49,10 @@ object CloudSources {
 
     /* ── passphrase (kept on the device only, encrypted with the device key) ── */
 
-    fun hasPassphrase(repo: Repo): Boolean = passphrase(repo) != null
+    /** Sync needs only a signed-in account. */
+    fun ready(): Boolean = GoogleAuth.user() != null
+
+    /** The passphrase older versions used; kept only until the account's data is moved to the account key. */
 
     private fun passphrase(repo: Repo): String? =
         passPref(repo)?.let { repo.prefs.getString(it, null) }?.let { Secret.decOrNull(it) }?.takeIf { it.isNotEmpty() }
@@ -76,16 +79,66 @@ object CloudSources {
         cached = null
     }
 
+    private fun autoKeys(uid: String): SyncCrypto.Keys = keys(uid, "trova-auto-v1:$uid")
+
     private fun keys(uid: String, pass: String): SyncCrypto.Keys {
         cached?.let { (u, p, k) -> if (u == uid && p == pass) return k }
         return SyncCrypto.derive(pass, uid).also { cached = Triple(uid, pass, it) }
     }
 
-    /** The signed-in account id and its encryption keys; shared with [CloudData]. Throws [NotSignedIn] / [NoPassphrase]. */
-    internal fun accountKeys(repo: Repo): Pair<String, SyncCrypto.Keys> {
+    /** The signed-in account id and its encryption keys; shared with [CloudData]. Throws [NotSignedIn]. */
+    internal fun accountKeys(): Pair<String, SyncCrypto.Keys> {
         val uid = GoogleAuth.user()?.uid ?: throw NotSignedIn()
-        val pass = passphrase(repo) ?: throw NoPassphrase()
-        return uid to keys(uid, pass)
+        return uid to autoKeys(uid)
+    }
+
+    internal suspend fun ensureMigrated(repo: Repo) = lock.withLock { migrate(repo) }
+
+    /**
+     * Moves documents sealed with an old passphrase to the account key. Throws [NoPassphrase] when the account only has
+     * such documents and this device does not know the passphrase.
+     */
+    private suspend fun migrate(repo: Repo) {
+        val uid = GoogleAuth.user()?.uid ?: throw NotSignedIn()
+        val auto = autoKeys(uid)
+        val c = col(uid)
+        var readable = 0
+        val locked = mutableListOf<Pair<String, String>>()
+        for (d in c.get().await().documents) {
+            val data = d.getString("data") ?: continue
+            try { SyncCrypto.open(auto, data, d.id); readable++ } catch (_: SyncCrypto.WrongKey) { locked += d.id to data }
+        }
+        if (locked.isEmpty()) return
+        val pass = passphrase(repo) ?: if (readable > 0) return else throw NoPassphrase()
+        val old = keys(uid, pass)
+        val opened = locked.mapNotNull { (id, data) ->
+            try { SourceSync.fromPayload(SyncCrypto.open(old, data, id))?.let { id to it } } catch (_: SyncCrypto.WrongKey) { null }
+        }
+        if (opened.isEmpty()) { if (readable > 0) return else throw SyncCrypto.WrongKey() }
+
+        // Viewing data first: if this is interrupted, the old source documents are still there to retry from.
+        val dataCol = FirebaseFirestore.getInstance().collection("users").document(uid).collection("data")
+        val suffixes = listOf("main") + repo.store.profiles().filter { it.id != "main" }.map { "name:" + it.name.trim().lowercase() }
+        for ((_, src) in opened) for (suffix in suffixes) {
+            val name = "data:${src.id}:$suffix"
+            val oldId = SyncCrypto.docId(old, name)
+            val sealed = dataCol.document(oldId).get().await().getString("data") ?: continue
+            val plain = try { SyncCrypto.open(old, sealed, oldId) } catch (_: SyncCrypto.WrongKey) { continue }
+            val newId = SyncCrypto.docId(auto, name)
+            if (!dataCol.document(newId).get().await().exists()) {
+                dataCol.document(newId).set(mapOf("v" to 2L, "data" to SyncCrypto.seal(auto, plain, newId), "updatedAt" to System.currentTimeMillis())).await()
+            }
+            dataCol.document(oldId).delete().await()
+        }
+        for ((oldId, src) in opened) {
+            val newId = SyncCrypto.docId(auto, src.id)
+            val there = c.document(newId).get().await().getLong("updatedAt")
+            if (there == null || there < src.updatedAt) {
+                c.document(newId).set(mapOf("v" to 2L, "data" to SyncCrypto.seal(auto, SourceSync.toPayload(src), newId), "updatedAt" to src.updatedAt)).await()
+            }
+            c.document(oldId).delete().await()
+        }
+        clearPassphrase(repo)
     }
 
     /* ── sync ── */
@@ -98,8 +151,8 @@ object CloudSources {
 
     private suspend fun syncLocked(repo: Repo): List<SavedSource> {
         val uid = GoogleAuth.user()?.uid ?: throw NotSignedIn()
-        val pass = passphrase(repo) ?: throw NoPassphrase()
-        val keys = keys(uid, pass)
+        migrate(repo)
+        val keys = autoKeys(uid)
         val c = col(uid)
         val docs = c.get().await().documents
 
@@ -145,33 +198,9 @@ object CloudSources {
         )
     }
 
-    /**
-     * Switches the account to a new passphrase: the data is first read with the current one, then every document is
-     * written again under the new key and the old documents are removed.
-     */
-    suspend fun changePassphrase(repo: Repo, newPass: String): Result<List<SavedSource>> = withContext(Dispatchers.IO) {
-        runCatching {
-            lock.withLock {
-                val uid = GoogleAuth.user()?.uid ?: throw NotSignedIn()
-                syncLocked(repo)                                   // proves the current passphrase and merges first
-                val old = col(uid).get().await().documents.map { it.id }
-                setPassphrase(repo, newPass)
-                val keys = keys(uid, newPass)
-                val c = col(uid)
-                val fresh = repo.savedSources().map { s ->
-                    val id = SyncCrypto.docId(keys, s.id)
-                    c.document(id).set(mapOf("v" to 2L, "data" to SyncCrypto.seal(keys, SourceSync.toPayload(s), id), "updatedAt" to s.updatedAt)).await()
-                    id
-                }.toSet()
-                for (id in old) if (id !in fresh) c.document(id).delete().await()
-                repo.savedSources()
-            }
-        }.onFailure { if (it !is SyncCrypto.WrongKey) Diag.note("CloudSources.changePassphrase", it) }
-    }
-
-    /** Background sync after a local change; does nothing when signed out or before a passphrase is set. */
+    /** Background sync after a local change; does nothing when signed out. */
     fun pushLater(repo: Repo) {
-        if (GoogleAuth.user() == null || !hasPassphrase(repo)) return
+        if (!ready()) return
         scope.launch { sync(repo) }
     }
 }
@@ -182,14 +211,14 @@ object CloudSources {
 suspend fun AppViewModel.signInWithGoogleAndSync(activity: Activity): Boolean {
     if (GoogleAuth.signIn(activity).isFailure) { say(tx(R.string.gauth_failed)); return false }
     account = GoogleAuth.user()?.uid
-    if (CloudSources.hasPassphrase(repo)) syncAccount() else askSyncPassphrase()
+    syncAccount()
     return true
 }
 
 suspend fun AppViewModel.signOutGoogle(activity: Activity) {
     LiveSync.stop()
     // Upload the latest changes before leaving; do not hang when offline.
-    if (CloudSources.hasPassphrase(repo)) withTimeoutOrNull(8_000) {
+    withTimeoutOrNull(8_000) {
         CloudSources.sync(repo)
         CloudData.sync(repo)
     }
@@ -197,24 +226,16 @@ suspend fun AppViewModel.signOutGoogle(activity: Activity) {
     account = null
 }
 
-/** Asks for the sync passphrase ([change] = replace the one the account uses now). */
-fun AppViewModel.askSyncPassphrase(change: Boolean = false) {
+/** Asked only for accounts whose data an older version saved with a passphrase, to move it once. */
+fun AppViewModel.askSyncPassphrase() {
     prompt = PromptRequest(
-        tx(if (change) R.string.sync_pass_change else R.string.sync_pass_title), "", secret = true,
-        hint = tx(R.string.sync_pass_hint, SyncCrypto.MIN_PASSPHRASE)
+        tx(R.string.sync_pass_title), "", secret = true, hint = tx(R.string.sync_pass_old_hint)
     ) { raw ->
         val p = raw.trim()
-        if (p.length < SyncCrypto.MIN_PASSPHRASE) say(tx(R.string.sync_pass_short, SyncCrypto.MIN_PASSPHRASE))
-        else viewModelScope.launch {
-            if (change) {
-                CloudSources.changePassphrase(repo, p)
-                    .onSuccess { say(tx(R.string.sync_pass_changed)); startLiveSync() }
-                    .onFailure { reportSyncFailure(it) }
-            } else {
-                runCatching { CloudSources.setPassphrase(repo, p) }
-                    .onSuccess { syncAccount() }
-                    .onFailure { say(tx(R.string.sync_failed)) }
-            }
+        if (p.isNotEmpty()) viewModelScope.launch {
+            runCatching { CloudSources.setPassphrase(repo, p) }
+                .onSuccess { syncAccount() }
+                .onFailure { say(tx(R.string.sync_failed)) }
         }
     }
 }

@@ -154,17 +154,14 @@ private fun StatusStrip(vm: AppViewModel, d: Device) {
     }
 }
 
-/** Home: sign in with the e-mail account (or finish setting up sync) to get saved data back. */
+/** Home: sign in with the e-mail account to get saved data back. */
 @Composable
 private fun AccountPrompt(vm: AppViewModel) {
     val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity ?: return
     val scope = rememberCoroutineScope()
-    val signedOut = vm.account == null
-    if (!signedOut && CloudSources.hasPassphrase(vm.repo)) return
+    if (vm.account != null) return
     Spacer(Modifier.height(6.dp))
-    MBtn(tr(if (signedOut) R.string.gauth_sign_in else R.string.sync_pass_title), filled = false) {
-        if (signedOut) scope.launch { vm.signInWithGoogleAndSync(act) } else vm.askSyncPassphrase()
-    }
+    MBtn(tr(R.string.gauth_sign_in), filled = false) { scope.launch { vm.signInWithGoogleAndSync(act) } }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

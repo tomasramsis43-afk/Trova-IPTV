@@ -49,7 +49,8 @@ object CloudData {
     private suspend fun syncLocked(repo: Repo): Boolean {
         val store = repo.store
         val key = store.syncKey().takeIf { it.isNotEmpty() } ?: return false
-        val (uid, keys) = CloudSources.accountKeys(repo)
+        CloudSources.ensureMigrated(repo)
+        val (uid, keys) = CloudSources.accountKeys()
         val id = SyncCrypto.docId(keys, "data:$key")
         val ref = FirebaseFirestore.getInstance().collection("users").document(uid).collection("data").document(id)
 
@@ -79,7 +80,7 @@ object CloudData {
 
     /** Called when favourites / history change: uploads after a short quiet period (watch progress changes often). */
     fun pushLater(repo: Repo) {
-        if (applying || GoogleAuth.user() == null || !CloudSources.hasPassphrase(repo)) return
+        if (applying || !CloudSources.ready()) return
         pending?.cancel()
         // Only the waiting is cancellable: a later change must not cut off an upload that already started.
         pending = scope.launch { delay(DEBOUNCE_MS); scope.launch { sync(repo) } }
@@ -90,7 +91,7 @@ object CloudData {
         val p = pending ?: return
         if (!p.isActive) return
         p.cancel()
-        if (GoogleAuth.user() != null && CloudSources.hasPassphrase(repo)) scope.launch { sync(repo) }
+        if (CloudSources.ready()) scope.launch { sync(repo) }
     }
 }
 
@@ -102,7 +103,7 @@ private var lastResumeSync = 0L
 
 /** Pulls providers and viewing data when the app returns to the screen, so changes made on another device show up. */
 fun AppViewModel.syncOnResume() {
-    if (GoogleAuth.user() == null || !CloudSources.hasPassphrase(repo)) return
+    if (!CloudSources.ready()) return
     val now = System.currentTimeMillis()
     if (now - lastResumeSync < RESUME_SYNC_GAP_MS) return
     lastResumeSync = now
@@ -116,6 +117,6 @@ fun AppViewModel.syncOnResume() {
 
 /** Same, in the background (app start, switching provider). */
 internal fun AppViewModel.syncDataLater() {
-    if (GoogleAuth.user() == null || !CloudSources.hasPassphrase(repo)) return
+    if (!CloudSources.ready()) return
     viewModelScope.launch { syncData() }
 }
