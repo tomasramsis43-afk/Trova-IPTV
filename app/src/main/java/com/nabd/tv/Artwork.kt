@@ -32,7 +32,7 @@ data class Art(val url: String, val source: String, val license: String)
  * the pictures themselves are cached on disk by Coil. "Nothing found" is retried after [NEG_TTL]; offline failures are not cached.
  */
 object Artwork {
-    private const val UA = "NabdTV/2.0 (+https://github.com/tomasramsis43-afk/NabdTV)"
+    private const val UA = "TrovaTV/2.0 (+https://github.com/tomasramsis43-afk/NabdTV)"
     private const val NEG_TTL = 7L * 24 * 3600 * 1000
     private const val TMDB_LICENSE = "TMDB (free for use with attribution; images belong to their rights holders)"
     private const val TVMAZE_LICENSE = "TVmaze (CC BY-SA)"

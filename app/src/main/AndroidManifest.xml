@@ -26,7 +26,7 @@
         android:supportsRtl="true"
         android:largeHeap="true"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:theme="@style/Theme.NabdTV">
+        android:theme="@style/Theme.TrovaTV">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -53,7 +53,7 @@
 
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
 
-        <receiver android:name=".NabdWidget" android:exported="true" android:label="Trova">
+        <receiver android:name=".NabdWidget" android:exported="true" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

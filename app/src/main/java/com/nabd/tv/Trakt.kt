@@ -29,7 +29,7 @@ object Trakt {
             .header("Content-Type", "application/json")
             .header("trakt-api-version", "2")
             .header("trakt-api-key", store.traktId)
-            .header("User-Agent", "NabdTV v2")
+            .header("User-Agent", "TrovaTV v2")
             .post(body.toString().toRequestBody(JSON))
         if (auth) rb.header("Authorization", "Bearer " + store.traktAccess)
         return http.newCall(rb.build()).execute().use { r -> r.code to (r.body?.readUtf8Limited(4L * 1024 * 1024).orEmpty()) }

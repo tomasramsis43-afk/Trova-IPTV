@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
  * intro end still wins in the player.
  */
 object TheIntroDb {
-    private const val UA = "NabdTV v2"
+    private const val UA = "TrovaTV v2"
 
     private val idCache = ConcurrentHashMap<String, Int>()               // "tv|title" / "movie|title" -> TMDB id (0 = no match)
     private val introCache = ConcurrentHashMap<String, List<AniIntro>>()

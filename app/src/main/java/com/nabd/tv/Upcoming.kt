@@ -40,7 +40,7 @@ object Upcoming {
     private const val DAY_MS = 86_400_000L
 
     private fun getObj(url: String): JSONObject =
-        http.newCall(Request.Builder().url(url).header("User-Agent", "NabdTV").build()).execute().use { r ->
+        http.newCall(Request.Builder().url(url).header("User-Agent", "TrovaTV").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val body = r.body ?: throw IOException("no response body")
             return JSONObject(body.string())

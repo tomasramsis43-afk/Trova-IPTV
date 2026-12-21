@@ -35,7 +35,7 @@ object Updater {
 
     /** Returns the newest release through the Render proxy if it is newer than the installed build. */
     suspend fun check(ctx: Context, http: OkHttpClient): Release? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(API).header("User-Agent", "NabdTV").header("Accept", "application/json").build()
+        val req = Request.Builder().url(API).header("User-Agent", "TrovaTV").header("Accept", "application/json").build()
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("Update server HTTP ${r.code}")
             val o = JSONObject((r.body ?: error("empty response")).readUtf8Limited(MAX_UPDATE_METADATA_BYTES))
@@ -60,9 +60,9 @@ object Updater {
     /** Downloads the APK into the cache; [onProgress] gets 0..100. */
     suspend fun download(ctx: Context, http: OkHttpClient, rel: Release, onProgress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        val out = File(dir, "NabdTV-${rel.build}.apk")
+        val out = File(dir, "TrovaTV-${rel.build}.apk")
         try {
-            http.newCall(Request.Builder().url(rel.apkUrl).header("User-Agent", "NabdTV").build()).execute().use { r ->
+            http.newCall(Request.Builder().url(rel.apkUrl).header("User-Agent", "TrovaTV").build()).execute().use { r ->
                 if (!r.isSuccessful) error("HTTP ${r.code}")
                 val body = r.body ?: error("empty response")
                 val total = body.contentLength()

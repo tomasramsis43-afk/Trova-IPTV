@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Trova</string>
+    <string name="app_name">Trova TV</string>
 
     <!-- Detail screen (movies and series) -->
     <string name="detail_back">Back</string>

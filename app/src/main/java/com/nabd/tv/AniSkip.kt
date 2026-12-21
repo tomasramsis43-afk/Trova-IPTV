@@ -43,7 +43,7 @@ data class AniIntro(val startMs: Long, val endMs: Long, val kind: SkipKind = Ski
  * A manually saved intro end (Store.introEnd) still takes priority in the player.
  */
 object AniSkip {
-    private const val UA = "NabdTV v2"
+    private const val UA = "TrovaTV v2"
     private val JSON = "application/json".toMediaType()
 
     private val malCache = ConcurrentHashMap<String, Int>()         // "name|season" -> MAL id (0 = no match this session)

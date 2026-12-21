@@ -91,19 +91,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         internal set
     internal fun bump() { rev++ }
 
-    /** Same as [bump], but the filtered lists for the new revision are built off the main thread first, so the screen never waits on them. */
-    internal fun bumpWarm() {
+    private var shelfRev by mutableIntStateOf(0)
+    /** Refreshes Home rows and Continue watching only. Unlike [bump] it leaves the library lists as they are. */
+    internal fun bumpShelves() { shelfRev++ }
+
+    private var healthRev by mutableIntStateOf(0)
+    /** Re-filters the live list off the main thread after playback changed channel health. Movies and series do not depend on it. */
+    internal fun refreshLiveHealth() {
         viewModelScope.launch {
-            val next = rev + 1
-            val a = all; val m = movies; val sr = series
-            withContext(Dispatchers.Default) {
-                runCatching {
-                    if (a.isNotEmpty()) preLive = Pre(a, next, computeLive(a))
-                    if (m.isNotEmpty()) preMovie = Pre(m, next, computeVod(m))
-                    if (sr.isNotEmpty()) preSeries = Pre(sr, next, computeVod(sr))
-                }
-            }
-            rev = maxOf(rev, next - 1) + 1
+            val a = all; val r = rev; val next = healthRev + 1
+            val list = withContext(Dispatchers.Default) { runCatching { computeLive(a) }.getOrNull() } ?: return@launch
+            preLive = Pre(a, r, list, next)
+            healthRev = next
         }
     }
 
@@ -167,7 +166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * `rev`, the stores) and keeps the result tagged with the exact inputs it was built from. The derived lists below use it
      * when the tag still matches, and otherwise compute as before, so a stale result can never be shown.
      */
-    private class Pre(val src: List<Channel>, val rev: Int, val list: List<Channel>)
+    private class Pre(val src: List<Channel>, val rev: Int, val list: List<Channel>, val health: Int = 0)
     @Volatile private var preLive: Pre? = null
     @Volatile private var preMovie: Pre? = null
     @Volatile private var preSeries: Pre? = null
@@ -189,14 +188,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val r = rev; val a = all; val m = movies; val sr = series
         withContext(Dispatchers.Default) {
             runCatching {
-                if (a.isNotEmpty()) preLive = Pre(a, r, computeLive(a))
+                if (a.isNotEmpty()) preLive = Pre(a, r, computeLive(a), healthRev)
                 if (m.isNotEmpty()) preMovie = Pre(m, r, computeVod(m))
                 if (sr.isNotEmpty()) preSeries = Pre(sr, r, computeVod(sr))
             }
         }
     }
 
-    val liveList by derivedStateOf { val r = rev; val a = all; preLive?.takeIf { it.src === a && it.rev == r }?.list ?: computeLive(a) }
+    val liveList by derivedStateOf { val r = rev; val h = healthRev; val a = all; preLive?.takeIf { it.src === a && it.rev == r && it.health == h }?.list ?: computeLive(a) }
 
     /** Keeps one entry per channel name (quality tags ignored), preferring the healthiest source. Others stay available as alternatives. */
     private fun dedupeSources(l: List<Channel>): List<Channel> {
@@ -295,17 +294,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     internal var movieTitleIdx by mutableStateOf<Map<String, List<Pair<Channel, Int?>>>>(emptyMap())
     internal var seriesTitleIdx by mutableStateOf<Map<String, List<Pair<Channel, Int?>>>>(emptyMap())
 
+    // Library-wide rows are cached on their own: watch history changes after every playback and must not rescan the whole library.
+    private fun shelfFilter(): (Channel) -> Boolean {
+        val hid = store.hiddenChannels
+        return { c -> parental.visible(c) && c.url !in hid }
+    }
+    private val favShelf by derivedStateOf { rev; all.filter { it.url in favs && parental.visible(it) }.take(40) }
+    private val trendingMoviesFallback by derivedStateOf { rev; VmLogic.trending(movieList.filter(shelfFilter()), 10) }
+    private val trendingSeriesFallback by derivedStateOf { rev; VmLogic.trending(seriesList.filter(shelfFilter()), 10) }
+    private val newMovieShelf by derivedStateOf { movieList.filter { it.added > 0 }.sortedByDescending { it.added }.take(30).ifEmpty { movieList.take(30) } }
+    private val newSeriesShelf by derivedStateOf { seriesList.filter { it.added > 0 }.sortedByDescending { it.added }.take(30).ifEmpty { seriesList.take(30) } }
+
     val shelves by derivedStateOf {
         rev
+        shelfRev
         val out = ArrayList<Shelf>()
         // "Continue watching" is its own landscape row (see continueItems / ContinueUi.kt), no longer a poster shelf.
         // Favourites: only what the user actually starred (any kind), already filtered by parental rules.
-        val favItems = all.filter { it.url in favs && parental.visible(it) }.take(40)
+        val favItems = favShelf
         // Daily trending rows (movies + series) are ALWAYS shown. Source: TMDB's own charts when the TMDB key is set and enough of
         // those titles exist in the library (wide TMDB artwork + TMDB rating); otherwise the provider's own data.
         val ch = tmdbCharts
-        val hid = store.hiddenChannels
-        val ok = { c: Channel -> parental.visible(c) && c.url !in hid }
+        val ok = shelfFilter()
         fun row(
             title: String, idx: Map<String, List<Pair<Channel, Int?>>>, entries: List<TmdbCharts.Entry>?,
             fallback: () -> List<Channel>
@@ -328,11 +338,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 out += Shelf(tx(R.string.shelf_new_episodes), newItems, badges = newBadges)
             }
         }
-        row(tx(R.string.x_shelf_trending_movies), movieTitleIdx, ch?.trendMovies) { VmLogic.trending(movieList.filter(ok), 10) }
-        row(tx(R.string.x_shelf_trending_series), seriesTitleIdx, ch?.trendSeries) { VmLogic.trending(seriesList.filter(ok), 10) }
-        val newMovies = movieList.filter { it.added > 0 }.sortedByDescending { it.added }.take(30).ifEmpty { movieList.take(30) }
+        row(tx(R.string.x_shelf_trending_movies), movieTitleIdx, ch?.trendMovies) { trendingMoviesFallback }
+        row(tx(R.string.x_shelf_trending_series), seriesTitleIdx, ch?.trendSeries) { trendingSeriesFallback }
+        val newMovies = newMovieShelf
         if (newMovies.isNotEmpty()) out += Shelf(tx(R.string.shelf_new_movies), newMovies)
-        val newSeries = seriesList.filter { it.added > 0 }.sortedByDescending { it.added }.take(30).ifEmpty { seriesList.take(30) }
+        val newSeries = newSeriesShelf
         if (newSeries.isNotEmpty()) out += Shelf(tx(R.string.shelf_new_series), newSeries)
         // Order: daily trending (movies, series) → new movies → new series → favourites → recently watched.
         if (laterUrls.isNotEmpty()) {
@@ -491,6 +501,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val continueItems: List<ContinueItem> by derivedStateOf {
         rev
+        shelfRev
         val out = ArrayList<ContinueItem>()
         val seen = HashSet<String>()
         val waiting = store.contWaiting()

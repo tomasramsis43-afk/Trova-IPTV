@@ -217,7 +217,7 @@ class RecordService : Service() {
         val store = Store(this)
         val rec = store.recordings().firstOrNull { it.id == id } ?: return
         if (rec.status == RecStatus.Cancelled) return
-        val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, "NabdTV").apply { mkdirs() }
+        val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, "TrovaTV").apply { mkdirs() }
         val safe = rec.title.replace(Regex("""[^\p{L}\p{N} _-]"""), "").trim().take(40).ifEmpty { "rec" }
         val out = File(dir, "${safe}_${rec.start}.ts")
         upd(store, id) { it.copy(status = RecStatus.Recording, file = out.absolutePath) }

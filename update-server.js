@@ -35,7 +35,7 @@ function githubHeaders(accept = "application/vnd.github+json") {
     Accept: accept,
     Authorization: `Bearer ${token}`,
     "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "NabdTV-Update-Service"
+    "User-Agent": "TrovaTV-Update-Service"
   };
 }
 
@@ -166,7 +166,7 @@ server.requestTimeout = 15_000;
 server.headersTimeout = 10_000;
 server.keepAliveTimeout = 5_000;
 server.listen(PORT, HOST, () => {
-  console.log(`NabdTV update service listening on ${HOST}:${PORT}`);
+  console.log(`TrovaTV update service listening on ${HOST}:${PORT}`);
 });
 
 process.on("SIGTERM", () => server.close(() => process.exit(0)));

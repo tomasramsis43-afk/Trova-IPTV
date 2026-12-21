@@ -1,4 +1,4 @@
-# NabdTV update service
+# TrovaTV update service
 
 This Node.js service exposes release metadata and streams the signed APK from the private GitHub repository. It does not contain a GitHub credential.
 

@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit
  * Nothing is shown (the caller falls back to the plain title) when no verified logo exists.
  */
 object Logos {
-    private const val UA = "NabdTV/2.0 (+https://github.com/tomasramsis43-afk/NabdTV)"
+    private const val UA = "TrovaTV/2.0 (+https://github.com/tomasramsis43-afk/NabdTV)"
     private const val NEG_TTL = 14L * 24 * 3600 * 1000
 
     @Volatile var enabled = true

@@ -36,7 +36,7 @@ fun AppViewModel.playEpisode(s: Channel, e: Episode) {
     store.setContCursor(s.url, e.url)
     dropLater(s.url)
     if (detail?.url == s.url && episodes.isNotEmpty()) epListCache[s.url] = episodes
-    bump()
+    bumpShelves()
     play(Channel(-1, "${s.name} · ${tx(R.string.ep_label, e.season, e.num)}", e.url, s.logo, s.group), PlayMode.Vod)
 }
 
@@ -96,7 +96,7 @@ fun AppViewModel.continueStep(it: ContinueItem, delta: Int) {
         val still = try { repo.episodeStills(it.title, t.season)[t.num] } catch (_: Exception) { null }
         store.saveEpMeta(t.url, EpMeta(sUrl, it.title, t.season, t.num, t.title, still ?: VmLogic.episodeImage(t, eps, it.poster)))
         store.setContCursor(sUrl, t.url)
-        bump()
+        bumpShelves()
     }
 }
 
@@ -115,11 +115,11 @@ internal fun AppViewModel.advanceAfterFinish(c: Channel) {
             ?: try { repo.loadEpisodes(sid) } catch (_: Exception) { return@launch }
         epListCache[m.seriesUrl] = eps
         val t = VmLogic.nextEpisode(eps, c.url)
-        if (t == null) { store.setContWait(m.seriesUrl, c.url); bump(); return@launch }   // last known episode: leave the list until a new one is added
+        if (t == null) { store.setContWait(m.seriesUrl, c.url); bumpShelves(); return@launch }   // last known episode: leave the list until a new one is added
         val still = try { repo.episodeStills(m.seriesName, t.season)[t.num] } catch (_: Exception) { null }
         store.saveEpMeta(t.url, EpMeta(m.seriesUrl, m.seriesName, t.season, t.num, t.title, still ?: VmLogic.episodeImage(t, eps, c.logo)))
         store.setContCursor(m.seriesUrl, t.url)
-        bump()
+        bumpShelves()
         continueItems.firstOrNull { ci -> ci.episodeUrl == t.url }?.let { ci -> WatchNext.publishNext(ctx, ci) }   // Android TV "next episode" tile
     }
 }
@@ -148,7 +148,7 @@ fun AppViewModel.removeFromContinue(it: ContinueItem) {
     }
     WatchNext.remove(ctx, it.episodeUrl)
     history = store.history()
-    bump(); say(tx(R.string.menu_removed))
+    bumpShelves(); say(tx(R.string.menu_removed))
 }
 
 /** Removes one movie / episode from the watch history (also takes it out of Continue watching). */
@@ -156,7 +156,7 @@ fun AppViewModel.removeFromHistory(c: Channel) {
     store.removeHistory(listOf(c.url))
     WatchNext.remove(ctx, c.url)
     history = store.history()
-    bump(); say(tx(R.string.menu_removed))
+    bumpShelves(); say(tx(R.string.menu_removed))
 }
 
 /** Episode that follows the one currently playing, if any (for auto-next). */
@@ -210,10 +210,8 @@ fun AppViewModel.playRecording(r: Recording) {
 
 fun AppViewModel.stop() {
     sleepAt = 0L; history = store.history(); restoreFocus = true; screen = back
-    // Re-deriving every list (tens of thousands of channels) on the main thread made the way back from the player
-    // take seconds. History is observable state, so shelves refresh on their own; lists only depend on health when these are on.
-    if (store.hideDead || store.mergeDuplicates) bumpWarm()
-    refreshRecs()
+    // No library re-filtering here: it made leaving the player slow. Only the live list depends on playback health.
+    if (playMode == PlayMode.Live && (store.hideDead || store.mergeDuplicates)) refreshLiveHealth()
 }
 
 fun AppViewModel.zap(delta: Int) {
@@ -318,7 +316,7 @@ fun AppViewModel.tryVodFailover(onNone: () -> Unit): Boolean {
             store.saveEpMeta(e.url, EpMeta(meta.seriesUrl, meta.seriesName, meta.season, meta.num, meta.title, meta.image))
             store.setContCursor(meta.seriesUrl, e.url)
             current = Channel(-1, c.name, e.url, c.logo, c.group)
-            bump(); switched = true; break
+            bumpShelves(); switched = true; break
         }
         if (!switched && current?.url == c.url) onNone()
     }
@@ -352,7 +350,7 @@ fun AppViewModel.saveProgress(c: Channel, pos: Long, dur: Long) {
     if (kindOf(c) == Kind.Live || playMode == PlayMode.Catchup) return
     val wasFinished = store.historyOf(c.url)?.finished == true
     store.recordWatch(c, kindOf(c), pos, dur, false)
-    if (!wasFinished && store.historyOf(c.url)?.finished == true) { traktMarkWatched(c); advanceAfterFinish(c); dropLater(c.url) }
+    if (!wasFinished && store.historyOf(c.url)?.finished == true) { traktMarkWatched(c); advanceAfterFinish(c); dropLater(c.url); refreshRecs() }
     // The last save happens while the player is being torn down (after stop()), so Continue watching must refresh here.
     if (screen != Screen.Player) history = store.history()
     // Launcher/widget updates touch content providers: keep them off the main thread so leaving the player stays quick.
