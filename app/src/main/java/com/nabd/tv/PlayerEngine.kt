@@ -244,7 +244,7 @@ fun buildPlayer(ctx: Context, store: Store, live: Boolean): ExoPlayer {
         BufferProfile.LowLatency ->
             if (live) longArrayOf(2_000, 20_000, 800, 1_200) else longArrayOf(8_000, 40_000, 1_000, 2_000)
         BufferProfile.Balanced ->
-            if (live) longArrayOf(4_000, 40_000, 1_500, 3_000) else longArrayOf(15_000, 90_000, 2_500, 5_000)
+            if (live) longArrayOf(4_000, 40_000, 1_500, 3_000) else longArrayOf(15_000, 90_000, 1_000, 5_000)
         BufferProfile.HighStability ->
             if (live) longArrayOf(8_000, 90_000, 2_500, 5_000) else longArrayOf(30_000, 240_000, 5_000, 10_000)
     }

@@ -64,7 +64,7 @@ fun AppViewModel.stepDetail(delta: Int): Boolean {
 }
 
 fun AppViewModel.openDetail(c: Channel) = guard(c) {
-    if (store.clearNewEpisode(c.url)) bump()
+    if (store.clearNewEpisode(c.url)) bumpShelves()
     showDetail(c, push = true)
 }
 
@@ -91,14 +91,22 @@ internal fun AppViewModel.showDetail(c: Channel, push: Boolean) {
             val n = NextAiring.find(repo.http, store.tmdbKey, c.name)
             if (detail?.url == c.url) nextAir = n   // another title was opened meanwhile: drop this answer
         }
-        epLoading = true
+        val cached = epListCache[c.url].orEmpty()
+        if (cached.isNotEmpty()) { episodes = cached; season = cached.first().season } else stillsRequested.removeAll { it.startsWith("${c.url}:") }
+        epLoading = cached.isEmpty()
         viewModelScope.launch {
             try {
-                episodes = repo.loadEpisodes(c.url.removePrefix("series:").toInt())
-                season = episodes.firstOrNull()?.season ?: 1
+                val fresh = repo.loadEpisodes(c.url.removePrefix("series:").toInt())
+                val known = epListCache[c.url].orEmpty().associateBy { it.url }
+                val merged = fresh.map { e -> known[e.url]?.image?.let { e.copy(image = it) } ?: e }
+                if (merged.isNotEmpty()) epListCache[c.url] = merged
+                if (detail?.url != c.url) return@launch
+                episodes = merged
+                if (cached.isEmpty()) season = merged.firstOrNull()?.season ?: 1
+                if (merged.size != cached.size) stillsRequested.removeAll { it.startsWith("${c.url}:") }
                 loadStills(c, season)
-            } catch (e: Exception) { error = friendly(e) }
-            epLoading = false
+            } catch (e: Exception) { if (cached.isEmpty() && detail?.url == c.url) error = friendly(e) }
+            if (detail?.url == c.url) epLoading = false
         }
     }
 }
@@ -185,6 +193,7 @@ internal fun AppViewModel.loadStills(c: Channel, n: Int) {
         if (m.isEmpty()) { stillsRequested.remove(k); return@launch }
         if (detail?.url != c.url) return@launch
         episodes = episodes.map { e -> if (e.season == n) m[e.num]?.let { e.copy(image = it) } ?: e else e }
+        if (episodes.isNotEmpty()) epListCache[c.url] = episodes
     }
 }
 

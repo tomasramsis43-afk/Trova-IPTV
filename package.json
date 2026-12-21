@@ -2,7 +2,7 @@
   "name": "nabdtv-update-service",
   "version": "1.0.0",
   "private": true,
-  "description": "Private GitHub release proxy for NabdTV Android updates",
+  "description": "Private GitHub release proxy for TrovaTV Android updates",
   "engines": {
     "node": ">=20"
   },

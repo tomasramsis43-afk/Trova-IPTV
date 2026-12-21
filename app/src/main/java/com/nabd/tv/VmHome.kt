@@ -62,7 +62,7 @@ internal fun AppViewModel.loadFinishedSeriesLists() {
                 if (l.isNotEmpty()) { epListCache[u] = l; changed = true }
             } catch (e: Exception) { doneListsTried.remove(u); Diag.note("VmHome#done", e) }
         }
-        if (changed) bump()
+        if (changed) bumpShelves()
     }
 }
 

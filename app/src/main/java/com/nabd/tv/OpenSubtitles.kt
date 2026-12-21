@@ -19,7 +19,7 @@ data class OsResult(val fileId: Long, val label: String, val lang: String, val d
  */
 object OpenSubtitles {
     private const val HOST = "api.opensubtitles.com"
-    private const val UA = "NabdTV v2"
+    private const val UA = "TrovaTV v2"
     const val LANGS = "ar,en"
     private var token: String? = null
     private var tokenFor: String = ""

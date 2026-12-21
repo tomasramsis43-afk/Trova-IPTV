@@ -103,7 +103,7 @@ object Downloads {
     }
 
     fun dir(ctx: Context): File =
-        File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: ctx.filesDir, "NabdTV/downloads").apply { mkdirs() }
+        File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: ctx.filesDir, "TrovaTV/downloads").apply { mkdirs() }
 
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {

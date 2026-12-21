@@ -42,7 +42,7 @@ data class NextAir(val episode: Int, val season: Int?, val atMs: Long, val exact
  * Every failure returns null, so the detail page simply shows nothing.
  */
 object NextAiring {
-    private const val UA = "NabdTV v2"
+    private const val UA = "TrovaTV v2"
     private val JSON = "application/json".toMediaType()
     private const val HIT_TTL = 30L * 60_000L
     private const val MISS_TTL = 3L * 3_600_000L

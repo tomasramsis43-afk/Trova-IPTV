@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Nabd TV design system v3 — a calm, cinematic dark surface built for 10-foot viewing.
+ * Trova TV design system v3 — a calm, cinematic dark surface built for 10-foot viewing.
  *
  * Rules kept across every screen:
  *  • deep navy canvas and surfaces in the logo's colours (true black on the AMOLED option), no glowing boxes
