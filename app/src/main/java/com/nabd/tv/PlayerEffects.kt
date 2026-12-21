@@ -216,7 +216,7 @@ internal fun PlayerCore.EngineEffects() {
                 }
                 val stalled = error.message == "Stalled"                 // the link hung (no data for a long time): do not retry it, switch
                 val hasAlt = vm.hasFailoverCandidate()
-                val maxRetries = if (live) (if (hasAlt) 1 else 2) else if (stalled) (if (hasAlt) 1 else 3) else 5
+                val maxRetries = RetryPolicy.maxRetries(live, stalled, hasAlt)
                 when {
                     error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && behindWindowRetries < 3 -> {
                         // A live playlist can repeatedly expire. Recover a few times, then use the normal failover path.
@@ -227,7 +227,7 @@ internal fun PlayerCore.EngineEffects() {
                     // Movies / episodes: up to 5 retries of the same link with a growing pause (the position is kept, so playback continues
                     // where it stopped); a stalled link already waited 20-30 s, so it gets fewer. Errors like 401 / 403 / 404 are not retried.
                     error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && retries < maxRetries &&
-                        (if (live) !stalled && (code == null || code >= 500) else code == null || code >= 500 || code == 408 || code == 429) -> {
+                        RetryPolicy.retryable(live, stalled, code) -> {
                         retries++
                         if (live) {
                             // Retrying at once hammers a provider that is already refusing (503 / connection limit): back off.
@@ -236,7 +236,7 @@ internal fun PlayerCore.EngineEffects() {
                             retryHandler.postDelayed({ runCatching { player.prepare() } }, wait)
                         } else {
                             ui.status = S(R.string.x_vod_retry, retries, maxRetries)
-                            retryHandler.postDelayed({ runCatching { player.prepare() } }, VOD_RETRY_WAIT_MS[(retries - 1).coerceIn(0, VOD_RETRY_WAIT_MS.size - 1)])
+                            retryHandler.postDelayed({ runCatching { player.prepare() } }, RetryPolicy.vodWaitMs(retries))
                         }
                     }
                     !altUsed && alternate != null -> {
@@ -618,6 +618,3 @@ private val LIVE_RECONNECT_WAITS = longArrayOf(0L, 3_000L, 6_000L, 12_000L)
 
 /** A live channel that has played and then receives no data at all for this long is reopened. */
 private const val LIVE_DEAD_LINK_MS = 6_000L
-
-/** Pause before each retry of a movie / episode link that stopped (1st to 5th retry). */
-private val VOD_RETRY_WAIT_MS = longArrayOf(1_000L, 2_000L, 4_000L, 6_000L, 8_000L)

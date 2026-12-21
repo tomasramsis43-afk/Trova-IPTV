@@ -509,7 +509,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val picked = cur != null && cur.first != h.url
             val inProgress = th != null && !th.finished && (th.progress > 0.02f || th.position > 15_000L)
             // The last known episode was finished: the series leaves the list until a newer episode appears (checkWaitingSeries).
-            if (th?.finished == true && !picked && waiting[meta.seriesUrl] == epUrl) continue
+            if (ContinueRules.hideFinished(th?.finished == true, picked, waiting[meta.seriesUrl], epUrl)) continue
             if (!inProgress && !picked && th?.finished != true) continue
             if (!parental.visible(Channel(-1, m.seriesName, m.seriesUrl, h.logo, h.group))) continue
             out += ContinueItem(
