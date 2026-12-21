@@ -92,6 +92,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     internal fun bump() { rev++ }
 
     private var shelfRev by mutableIntStateOf(0)
+    internal var appliedFilters: List<Any>? = null
     /** Refreshes Home rows and Continue watching only. Unlike [bump] it leaves the library lists as they are. */
     internal fun bumpShelves() { shelfRev++ }
 
@@ -400,6 +401,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* ───────── loading ───────── */
     init {
         store.onDataChanged = { CloudData.pushLater(repo) }
+        appliedFilters = listFilters()
         CloudData.onChanged = { key -> viewModelScope.launch { if (store.syncKey() == key) refreshSyncedState() } }
         syncDataLater()
         syncTheme()

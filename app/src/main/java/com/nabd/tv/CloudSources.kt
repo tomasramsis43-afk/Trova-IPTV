@@ -6,6 +6,7 @@ import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -206,16 +207,26 @@ suspend fun AppViewModel.syncAccount(): Boolean {
     val r = try { CloudSources.sync(repo) } finally { syncBusy = false }
     r.onSuccess { list ->
         if (repo.currentSourceId() == null) list.firstOrNull()?.let { switchSource(it) }
-        syncData()                       // favourites, history and groups of the open provider
+        val data = CloudData.sync(repo)  // favourites, history and groups of the open provider
         startLiveSync()
-        say(tx(R.string.sync_done, list.size))
+        val failed = data.exceptionOrNull()
+        say(if (failed == null) tx(R.string.sync_done, list.size) else tx(R.string.sync_data_failed, syncErrorText(failed)))
     }.onFailure { reportSyncFailure(it) }
-    return r.isSuccess
+    return r.isSuccess && CloudData.lastError == null
 }
 
 private fun AppViewModel.reportSyncFailure(e: Throwable) = when (e) {
     is SyncCrypto.WrongKey -> { CloudSources.clearPassphrase(repo); say(tx(R.string.sync_wrong_pass)) }
     is CloudSources.NoPassphrase -> askSyncPassphrase()
     is CloudSources.NotSignedIn -> say(tx(R.string.gauth_failed))
-    else -> say(tx(R.string.sync_failed))
+    else -> say(syncErrorText(e))
+}
+
+/** A sync failure in words the viewer can act on. */
+fun AppViewModel.syncErrorText(e: Throwable): String = when {
+    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED -> tx(R.string.sync_err_rules)
+    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE -> tx(R.string.sync_failed)
+    e is CloudData.TooLarge -> tx(R.string.sync_err_size)
+    e is SyncCrypto.WrongKey -> tx(R.string.sync_wrong_pass)
+    else -> tx(R.string.sync_failed) + " (" + (e.message ?: e.javaClass.simpleName).take(120) + ")"
 }

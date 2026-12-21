@@ -899,4 +899,7 @@
     <string name="quality_auto_now">تلقائي · %1$s</string>
     <string name="quality_single">هذا البث متاح بجودة واحدة فقط (%1$s)</string>
     <string name="quality_unknown">لم تُعرف جودة البث بعد</string>
+    <string name="sync_data_failed">تعذّرت مزامنة المشاهدة: %1$s</string>
+    <string name="sync_err_rules">Firebase رفض الطلب: قواعد Firestore غير منشورة</string>
+    <string name="sync_err_size">بيانات المشاهدة أكبر من حد المزامنة</string>
 </resources>

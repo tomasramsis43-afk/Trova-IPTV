@@ -27,7 +27,9 @@ class Store(private val ctx: Context) {
     /** Identifies the open provider + profile in a way that is the same on every device ("" when no provider is open yet). */
     fun syncKey(): String {
         val src = if (scope.isEmpty()) g.getString("legacyScopeSrc", null) ?: return "" else scope
-        return src + ":" + (g.getString("profileId", "main") ?: "main")
+        // Extra profiles get a different id on every device, so they are matched by name.
+        val id = g.getString("profileId", "main") ?: "main"
+        return src + ":" + if (id == "main") id else "name:" + currentProfile.name.trim().lowercase()
     }
 
     private fun scopeFor(sourceId: String): String = if (sourceId == g.getString("legacyScopeSrc", null)) "" else sourceId
@@ -799,6 +801,51 @@ class Store(private val ctx: Context) {
         val c = cursors(); c.remove(seriesUrl); c[seriesUrl] = episodeUrl to System.currentTimeMillis()
         while (c.size > 300) c.remove(c.keys.first())
         saveCursors()
+        onDataChanged?.invoke()
+    }
+
+    /** Current episode per series, its details, and finished series waiting for new episodes: what Continue watching needs on another device. */
+    private fun exportContinue(o: JSONObject) {
+        val recent = cursors().entries.sortedByDescending { it.value.second }.take(100)
+        val cj = JSONObject()
+        recent.forEach { (series, c) -> cj.put(series, JSONObject().put("u", c.first).put("t", c.second)) }
+        o.put("cursors", cj)
+        val urls = history().take(300).map { it.url } + recent.map { it.value.first }
+        val mj = JSONObject()
+        urls.forEach { u ->
+            epMeta(u)?.let { e ->
+                mj.put(u, JSONObject().put("s", e.seriesUrl).put("n", e.seriesName).put("se", e.season).put("e", e.num).put("t", e.title).put("i", e.image ?: ""))
+            }
+        }
+        o.put("epmeta", mj)
+        o.put("contwait", JSONObject(contWaiting().filterKeys { k -> recent.any { it.key == k } } as Map<*, *>))
+    }
+
+    /** Episode details: the incoming copy wins, so two devices settle on one. Current episode: the newest choice wins. */
+    private fun importContinue(o: JSONObject) {
+        o.optJSONObject("epmeta")?.let { mj ->
+            val m = epMetas()
+            for (k in mj.keys()) {
+                val j = mj.getJSONObject(k)
+                m[k] = EpMeta(j.optString("s"), j.optString("n"), j.optInt("se"), j.optInt("e"), j.optString("t"), j.optString("i").ifEmpty { null })
+            }
+            while (m.size > 600) m.remove(m.keys.first())
+            saveEpMetas()
+        }
+        val cj = o.optJSONObject("cursors") ?: return
+        val waiting = o.optJSONObject("contwait")
+        val removed = histTombs()
+        val c = cursors()
+        for (series in cj.keys()) {
+            val j = cj.getJSONObject(series)
+            val url = j.optString("u"); val at = j.optLong("t")
+            val mine = c[series]?.second ?: 0L
+            if (at < mine || (removed[url] ?: 0L) > at) continue
+            c[series] = url to at
+            if (waiting?.optString(series) == url) setContWait(series, url) else if (at > mine) clearContWait(series)
+        }
+        while (c.size > 300) c.remove(c.keys.first())
+        saveCursors()
     }
 
     /**
@@ -994,6 +1041,7 @@ class Store(private val ctx: Context) {
         o.put("lww", lw)
         val ht = JSONObject(); histTombs().forEach { (u, t) -> ht.put(u, t) }
         o.put("htomb", ht)
+        exportContinue(o)
         return o.toString()
     }
 
@@ -1062,6 +1110,7 @@ class Store(private val ctx: Context) {
             }
             ed.apply()
         }
+        importContinue(o)
         true
     }.getOrDefault(false)
 }
