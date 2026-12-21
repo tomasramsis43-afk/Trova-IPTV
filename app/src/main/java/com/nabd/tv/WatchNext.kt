@@ -62,6 +62,33 @@ object WatchNext {
         lastSync.clear()
     }
 
+    /**
+     * Puts an episode the user has not started yet (the next one, or a newly added one of a series they finished) in the Watch Next
+     * row as a "next episode" tile. Once the user plays it, [sync] turns the same tile into a normal "continue" tile.
+     */
+    // WatchNextProgram.Builder is the documented Android TV Watch Next publishing API.
+    @SuppressLint("RestrictedApi")
+    fun publishNext(ctx: Context, item: ContinueItem) {
+        if (!isTelevision(ctx) || item.kind != Kind.Series) return
+        runCatching {
+            val b = WatchNextProgram.Builder()
+                .setType(TvContractCompat.PreviewPrograms.TYPE_TV_EPISODE)
+                .setWatchNextType(TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_NEXT)
+                .setLastEngagementTimeUtcMillis(item.last)
+                .setTitle(item.title)
+                .setDescription(item.subtitle)
+                .setInternalProviderId(key(item.episodeUrl))
+                .setIntent(intentFor(ctx, item.episodeUrl))
+            (item.image ?: item.poster)?.takeIf { it.startsWith("http") }?.let {
+                b.setPosterArtUri(Uri.parse(it)).setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3)
+            }
+            val values = b.build().toContentValues()
+            val id = findId(ctx, key(item.episodeUrl))
+            if (id != null) ctx.contentResolver.update(TvContractCompat.buildWatchNextProgramUri(id), values, null, null)
+            else ctx.contentResolver.insert(TvContractCompat.WatchNextPrograms.CONTENT_URI, values)
+        }
+    }
+
     /** Adds / refreshes the tile for [h]; finished or barely started titles are removed instead. */
     // WatchNextProgram.Builder is the documented Android TV Watch Next publishing API.
     @SuppressLint("RestrictedApi")
