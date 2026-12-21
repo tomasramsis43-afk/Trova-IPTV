@@ -3,6 +3,17 @@
 package com.nabd.tv
 
 import androidx.compose.foundation.background
+import android.os.SystemClock
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.delay
+import coil.compose.AsyncImage
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,23 +49,15 @@ internal fun BoxScope.PlayerEndLayers(
     endFocus: FocusRequester,
 ) {
     ui.nextEp?.let { ep ->
-        Column(
-            Modifier.align(Alignment.BottomEnd).padding(24.dp)
-                .background(Color(0xEE101522), RoundedCornerShape(16.dp))
-                .border(1.dp, OverlayLine, RoundedCornerShape(16.dp)).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (store.autoNext && !ui.sleepEnd) {
-                key(ep) { CountdownRing(5_000L) }
-                Spacer(Modifier.height(10.dp))
-            }
-            Text(S(R.string.x_next_ep, ep.num), color = Color.White, fontSize = 14.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MBtn(S(R.string.a_501e36f0), modifier = Modifier.focusRequester(nextFocus)) { ui.nextEp = null; vm.playNext() }
-                MBtn(S(R.string.a_e776b020), filled = false) { ui.nextEp = null }
-            }
-        }
+        NextEpisodeCard(
+            ep = ep,
+            fallbackImage = chRef.value.logo,
+            counting = store.autoNext && !ui.sleepEnd,
+            nextFocus = nextFocus,
+            onPlay = { ui.nextEp = null; vm.playNext() },
+            onCancel = { ui.nextEp = null },
+            modifier = Modifier.align(Alignment.Center),
+        )
     }
 
     if (ui.ended && !vm.inPip) {
@@ -128,6 +131,62 @@ private fun CountdownRing(totalMs: Long) {
             drawArc(Color.White, -90f, 360f * left / totalMs, false, corner, box, style = Stroke(w, cap = StrokeCap.Round))
         }
         Text("${(left + 999) / 1000}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private const val NEXT_EP_MS = 5_000L      // keep in step with the auto-next delay in PlayerEffects
+
+/** The next episode's picture with the seconds left in a shrinking ring, and the choices under it. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun NextEpisodeCard(
+    ep: Episode,
+    fallbackImage: String?,
+    counting: Boolean,
+    nextFocus: FocusRequester,
+    onPlay: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var left by remember(ep.url) { mutableLongStateOf(NEXT_EP_MS) }
+    LaunchedEffect(ep.url, counting) {
+        if (!counting) return@LaunchedEffect
+        val start = SystemClock.elapsedRealtime()
+        while (left > 0) {
+            delay(33)
+            left = (NEXT_EP_MS - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0)
+        }
+    }
+    Column(
+        modifier.padding(16.dp).width(340.dp)
+            .background(Color(0xEE101522), RoundedCornerShape(18.dp))
+            .border(1.dp, OverlayLine, RoundedCornerShape(18.dp)).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            AsyncImage(
+                model = ep.image?.takeIf { it.isNotBlank() } ?: fallbackImage, contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+            )
+            if (counting) Box(
+                Modifier.size(72.dp).background(Color(0x99000000), CircleShape).drawBehind {
+                    val w = 5.dp.toPx()
+                    drawArc(
+                        color = Color.White, startAngle = -90f, sweepAngle = 360f * left / NEXT_EP_MS, useCenter = false,
+                        topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
+                        style = Stroke(w, cap = StrokeCap.Round)
+                    )
+                },
+                contentAlignment = Alignment.Center
+            ) { Text("${(left + 999) / 1000}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(S(R.string.x_next_ep, ep.num), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MBtn(S(R.string.a_501e36f0), modifier = Modifier.focusRequester(nextFocus)) { onPlay() }
+            MBtn(S(R.string.a_e776b020), filled = false) { onCancel() }
+        }
     }
 }
 
