@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.nabd.tv.baselineprofile"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 28
         targetSdk = 35
