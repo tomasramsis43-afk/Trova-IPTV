@@ -110,7 +110,9 @@ object CloudSources {
         if (merged != local) repo.writeSources(merged)
 
         for (s in merged) {
-            if (remote[s.id] == s && s.id !in legacy.toSet()) continue      // already up to date in the account
+            val r = remote[s.id]
+            // Upload only what is newer here: copies with the same time must not overwrite each other back and forth.
+            if (r != null && r.updatedAt >= s.updatedAt && s.id !in legacy) continue
             val id = SyncCrypto.docId(keys, s.id)
             c.document(id).set(mapOf("v" to 2L, "data" to SyncCrypto.seal(keys, SourceSync.toPayload(s), id), "updatedAt" to s.updatedAt)).await()
         }
@@ -171,6 +173,7 @@ suspend fun AppViewModel.signInWithGoogleAndSync(activity: Activity): Boolean {
 }
 
 suspend fun AppViewModel.signOutGoogle(activity: Activity) {
+    LiveSync.stop()
     GoogleAuth.signOut(activity)
     CloudSources.clearPassphrase(repo)
 }
@@ -186,7 +189,7 @@ fun AppViewModel.askSyncPassphrase(change: Boolean = false) {
         else viewModelScope.launch {
             if (change) {
                 CloudSources.changePassphrase(repo, p)
-                    .onSuccess { say(tx(R.string.sync_pass_changed)) }
+                    .onSuccess { say(tx(R.string.sync_pass_changed)); startLiveSync() }
                     .onFailure { reportSyncFailure(it) }
             } else {
                 runCatching { CloudSources.setPassphrase(repo, p) }
@@ -204,6 +207,7 @@ suspend fun AppViewModel.syncAccount(): Boolean {
     r.onSuccess { list ->
         if (repo.currentSourceId() == null) list.firstOrNull()?.let { switchSource(it) }
         syncData()                       // favourites, history and groups of the open provider
+        startLiveSync()
         say(tx(R.string.sync_done, list.size))
     }.onFailure { reportSyncFailure(it) }
     return r.isSuccess

@@ -22,7 +22,13 @@ internal fun AppViewModel.reloadProfileState() {
     parental.lock(); bump(); refreshRecs()
 }
 
-internal fun AppViewModel.doSwitch(id: String) { store.switchProfile(id); reloadProfileState(); screen = Screen.Main }
+internal fun AppViewModel.doSwitch(id: String) { store.switchProfile(id); reloadProfileState(); screen = Screen.Main; startLiveSync() }
+
+/** Refreshes what a sync can change, without moving the viewer: the open tab, group, search and parental unlock stay. */
+internal fun AppViewModel.refreshSyncedState() {
+    favs = store.favorites; liked = store.liked; disliked = store.disliked; history = store.history()
+    bump()
+}
 
 /** Leaving a kids profile needs the PIN (when one is set), so a child cannot hop to an adult profile. */
 fun AppViewModel.switchProfile(id: String) {
