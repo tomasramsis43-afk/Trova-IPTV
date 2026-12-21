@@ -3,6 +3,11 @@
 package com.nabd.tv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,13 +42,14 @@ internal fun BoxScope.PlayerEndLayers(
             Modifier.align(Alignment.BottomEnd).padding(24.dp)
                 .background(Color(0xEE101522), RoundedCornerShape(16.dp))
                 .border(1.dp, OverlayLine, RoundedCornerShape(16.dp)).padding(16.dp),
-            horizontalAlignment = Alignment.End
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                if (store.autoNext && !ui.sleepEnd) S(R.string.x_next_ep_5, ep.num)
-                else S(R.string.x_next_ep, ep.num),
-                color = Color.White, fontSize = 14.sp)
-            Spacer(Modifier.height(8.dp))
+            if (store.autoNext && !ui.sleepEnd) {
+                key(ep) { CountdownRing(5_000L) }
+                Spacer(Modifier.height(10.dp))
+            }
+            Text(S(R.string.x_next_ep, ep.num), color = Color.White, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MBtn(S(R.string.a_501e36f0), modifier = Modifier.focusRequester(nextFocus)) { ui.nextEp = null; vm.playNext() }
                 MBtn(S(R.string.a_e776b020), filled = false) { ui.nextEp = null }
@@ -101,6 +107,27 @@ internal fun BoxScope.PlayerEndLayers(
             onJump = actions.jumpTo,
             onDismiss = { ui.showJump = false }
         )
+    }
+}
+
+/** A circle that empties over [totalMs] with the seconds left in its middle. Follows the clock, not the animator setting. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CountdownRing(totalMs: Long) {
+    var left by remember { mutableLongStateOf(totalMs) }
+    LaunchedEffect(Unit) {
+        val start = withFrameMillis { it }
+        while (left > 0) left = (totalMs - (withFrameMillis { it } - start)).coerceAtLeast(0L)
+    }
+    Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 5.dp.toPx()
+            val box = Size(size.width - w, size.height - w)
+            val corner = Offset(w / 2, w / 2)
+            drawArc(Color(0x33FFFFFF), 0f, 360f, false, corner, box, style = Stroke(w))
+            drawArc(Color.White, -90f, 360f * left / totalMs, false, corner, box, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Text("${(left + 999) / 1000}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     }
 }
 
