@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -51,7 +52,7 @@ internal fun BoxScope.PlayerEndLayers(
             nextFocus = nextFocus,
             onPlay = { ui.nextEp = null; vm.playNext() },
             onCancel = { ui.nextEp = null },
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier.align(AbsoluteAlignment.CenterRight),   // the right side in Arabic and in English
         )
     }
 
@@ -132,9 +133,9 @@ private fun NextEpisodeCard(
         }
     }
     Column(
-        modifier.padding(16.dp).width(340.dp)
+        modifier.padding(24.dp).width(260.dp)
             .background(Color(0xEE101522), RoundedCornerShape(18.dp))
-            .border(1.dp, OverlayLine, RoundedCornerShape(18.dp)).padding(14.dp),
+            .border(1.dp, OverlayLine, RoundedCornerShape(18.dp)).padding(11.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -143,8 +144,8 @@ private fun NextEpisodeCard(
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
             )
             if (counting) Box(
-                Modifier.size(72.dp).background(Color(0x99000000), CircleShape).drawBehind {
-                    val w = 5.dp.toPx()
+                Modifier.size(56.dp).background(Color(0x99000000), CircleShape).drawBehind {
+                    val w = 4.dp.toPx()
                     drawArc(
                         color = Color.White, startAngle = -90f, sweepAngle = 360f * left / NEXT_EP_MS, useCenter = false,
                         topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
@@ -152,11 +153,11 @@ private fun NextEpisodeCard(
                     )
                 },
                 contentAlignment = Alignment.Center
-            ) { Text("${(left + 999) / 1000}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("${(left + 999) / 1000}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(S(R.string.x_next_ep, ep.num), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(S(R.string.x_next_ep, ep.num), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MBtn(S(R.string.a_501e36f0), modifier = Modifier.focusRequester(nextFocus)) { onPlay() }
             MBtn(S(R.string.a_e776b020), filled = false) { onCancel() }
