@@ -21,6 +21,7 @@ import java.security.MessageDigest
 object Updater {
     private const val MAX_UPDATE_METADATA_BYTES = 1024L * 1024
     private const val MAX_APK_DOWNLOAD_BYTES = 100L * 1024 * 1024
+    private const val GITHUB_API = "https://api.github.com/repos/tomasramsis43-afk/Trova-IPTV/releases/latest"
     private const val API = "https://nabdtv-update-server.onrender.com/api/v1/releases/latest"
     private const val UPDATE_SERVER = "https://nabdtv-update-server.onrender.com"
 
@@ -33,28 +34,54 @@ object Updater {
     fun currentName(ctx: Context): String =
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
 
-    /** Returns the newest release through the Render proxy if it is newer than the installed build. */
+    /** Returns the newest release if it is newer than the installed build: from GitHub itself, or from the Render proxy when GitHub does not answer. */
     suspend fun check(ctx: Context, http: OkHttpClient): Release? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(API).header("User-Agent", "TrovaTV").header("Accept", "application/json").build()
-        http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) error("Update server HTTP ${r.code}")
-            val o = JSONObject((r.body ?: error("empty response")).readUtf8Limited(MAX_UPDATE_METADATA_BYTES))
-            val tag = o.optString("tag")
-            val build = o.optString("version").substringAfterLast('.').toIntOrNull()
-                ?: tag.substringAfterLast('.').toIntOrNull()
-                ?: return@use null
-            val path = o.optString("downloadUrl")
-            val url = when {
-                path.startsWith("https://") -> path
-                path.startsWith("/") -> UPDATE_SERVER + path
-                else -> return@use null
-            }
-            val sha = o.optString("sha256").takeIf {
-                it.length == 64 && it.all { c -> c in '0'..'9' || c.lowercaseChar() in 'a'..'f' }
-            }?.lowercase()
-            if (tag.isBlank() || sha == null || build.toLong() <= currentBuild(ctx)) null
-            else Release(tag, build, url, o.optString("notes"), sha)
+        val latest = try {
+            parseGithub(getJson(http, GITHUB_API))
+        } catch (e: Exception) {
+            Diag.note("Updater.github", e)
+            parseServer(getJson(http, API))
         }
+        latest?.takeIf { it.build.toLong() > currentBuild(ctx) }
+    }
+
+    private fun getJson(http: OkHttpClient, url: String): JSONObject {
+        val req = Request.Builder().url(url).header("User-Agent", "TrovaTV").header("Accept", "application/json").build()
+        return http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) error("Update server HTTP ${r.code}")
+            JSONObject((r.body ?: error("empty response")).readUtf8Limited(MAX_UPDATE_METADATA_BYTES))
+        }
+    }
+
+    private fun validSha(s: String): String? =
+        s.lowercase().takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+
+    /** GitHub's own "latest release" answer (never a draft or a preview). Null when it has no APK with a published checksum. */
+    internal fun parseGithub(o: JSONObject): Release? {
+        val tag = o.optString("tag_name")
+        val build = tag.substringAfterLast('.').toIntOrNull() ?: return null
+        val assets = o.optJSONArray("assets") ?: return null
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) } ?: return null
+        val url = apk.optString("browser_download_url").takeIf { it.startsWith("https://") } ?: return null
+        val digest = apk.optString("digest")
+        val sha = (if (digest.startsWith("sha256:")) validSha(digest.removePrefix("sha256:")) else null) ?: return null
+        return Release(tag, build, url, o.optString("body"), sha)
+    }
+
+    internal fun parseServer(o: JSONObject): Release? {
+        val tag = o.optString("tag")
+        val build = o.optString("version").substringAfterLast('.').toIntOrNull()
+            ?: tag.substringAfterLast('.').toIntOrNull()
+            ?: return null
+        val path = o.optString("downloadUrl")
+        val url = when {
+            path.startsWith("https://") -> path
+            path.startsWith("/") -> UPDATE_SERVER + path
+            else -> return null
+        }
+        val sha = validSha(o.optString("sha256"))
+        return if (tag.isBlank() || sha == null) null else Release(tag, build, url, o.optString("notes"), sha)
     }
 
     /** Downloads the APK into the cache; [onProgress] gets 0..100. */
