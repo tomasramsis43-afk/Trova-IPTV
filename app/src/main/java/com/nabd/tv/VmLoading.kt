@@ -76,6 +76,21 @@ fun AppViewModel.load(force: Boolean) {
     }
 }
 
+private const val LOGIN_GAP_MS = 10 * 60_000L
+private var lastLoginAt = 0L
+
+/**
+ * App start and return from standby: the lists come from the cache, so nothing else would log in to the provider, and some
+ * providers refuse movies and episodes until the account has done so.
+ */
+fun AppViewModel.renewLoginOnResume() {
+    if (!hasXtream) return
+    // elapsedRealtime also counts the time the box was asleep.
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (lastLoginAt > 0L && now - lastLoginAt < LOGIN_GAP_MS) return
+    viewModelScope.launch { if (repo.renewLogin()) lastLoginAt = android.os.SystemClock.elapsedRealtime() }
+}
+
 internal suspend fun AppViewModel.fetchVod(t: Tab, force: Boolean, silent: Boolean) {
     if (!vodActive.add(t)) return
     vodBusy++; vodLoading = true

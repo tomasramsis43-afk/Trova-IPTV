@@ -14,6 +14,15 @@ object RetryPolicy {
         if (live) !stalled && (code == null || code >= 500)
         else code == null || code >= 500 || code == 408 || code == 429
 
+    /**
+     * True when a provider movie / episode that failed for good deserves one fresh login before giving up. After the box was off,
+     * many providers refuse stream links (401 / 403 / 404..., or an error page instead of video) until the account logs in again.
+     * Busy answers, server faults, network cuts and decoder errors are not cured by a login.
+     */
+    fun shouldRenewLogin(live: Boolean, providerLink: Boolean, alreadyRenewed: Boolean, code: Int?, cause: PlaybackErrors.Cause): Boolean =
+        !live && providerLink && !alreadyRenewed &&
+            (if (code != null) code in 400..499 && code != 408 && code != 429 else cause == PlaybackErrors.Cause.Format)
+
     /** Pause before the [retry]-th retry (1-based) of a movie / episode. */
     fun vodWaitMs(retry: Int): Long = VOD_WAITS_MS[(retry - 1).coerceIn(0, VOD_WAITS_MS.size - 1)]
 }

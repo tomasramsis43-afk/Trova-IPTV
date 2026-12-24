@@ -151,11 +151,11 @@ class Repo(private val ctx: Context, val store: Store) {
     )
 
     /** GET with User-Agent rotation: many providers answer 403 to unknown apps. */
-    internal fun fetch(url: String, maxBytes: Long = 32L * 1024 * 1024): String {
+    internal fun fetch(url: String, maxBytes: Long = 32L * 1024 * 1024, client: OkHttpClient = http): String {
         var last = 0
         for (agent in agents) {
             val req = Request.Builder().url(url).header("User-Agent", agent).header("Accept", "*/*").build()
-            http.newCall(req).execute().use { r ->
+            client.newCall(req).execute().use { r ->
                 if (r.isSuccessful) { httpUa = agent; prefs.edit().putString("ua", agent).apply(); return (r.body ?: error("Empty response body")).readUtf8Limited(maxBytes) }
                 last = r.code
             }

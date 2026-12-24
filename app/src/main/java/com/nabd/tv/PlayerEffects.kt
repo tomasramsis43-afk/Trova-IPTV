@@ -21,7 +21,9 @@ import androidx.media3.common.VideoSize
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.CaptionStyleCompat
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Initial values, per-title reset, skip windows, aspect / subtitle appearance and the remembered external subtitle. */
 @Composable
@@ -127,6 +129,7 @@ internal fun PlayerCore.InitialEffects() {
 internal fun PlayerCore.EngineEffects() {
     DisposableEffect(player) {
         val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        val renewScope = kotlinx.coroutines.MainScope()   // cancelled with this engine
         // Display-mode matching: from the format's frame rate, or measured from the shown frames when the stream has none.
         val applyAfr = { measured: Float? ->
             act?.let { a ->
@@ -239,6 +242,20 @@ internal fun PlayerCore.EngineEffects() {
                             retryHandler.postDelayed({ runCatching { player.prepare() } }, RetryPolicy.vodWaitMs(retries))
                         }
                     }
+                    RetryPolicy.shouldRenewLogin(live, vm.repo.isProviderLink(url), renewedFor == url, code, PlaybackErrors.classify(code, error.errorCode)) -> {
+                        renewedFor = url
+                        ui.status = S(R.string.x_vod_relogin)
+                        renewScope.launch {
+                            val ok = vm.repo.renewLogin()
+                            if (chUrl != url) return@launch   // the viewer moved on meanwhile
+                            if (!ok) { onPlayerError(error); return@launch }
+                            // A new engine, because the User-Agent is fixed when it is built. An unanswered "resume?" question is asked again.
+                            val asking = pendingResume > 0L
+                            pendingAt = if (!asking && player.currentPosition > 0L) player.currentPosition else -1L
+                            pendingPlay = asking || player.playWhenReady
+                            epoch++
+                        }
+                    }
                     !altUsed && alternate != null -> {
                         altUsed = true; retries = 0
                         player.setMediaItem(mediaItemFor(alternate)); player.prepare(); player.playWhenReady = true
@@ -335,6 +352,7 @@ internal fun PlayerCore.EngineEffects() {
         }
         player.addListener(listener)
         onDispose {
+            renewScope.cancel()
             deadHandler.removeCallbacksAndMessages(null)
             retryHandler.removeCallbacksAndMessages(null); stallHandler.removeCallbacksAndMessages(null); player.removeListener(listener)
             fpsProbe.disarm(); runCatching { player.clearVideoFrameMetadataListener(fpsProbe) }

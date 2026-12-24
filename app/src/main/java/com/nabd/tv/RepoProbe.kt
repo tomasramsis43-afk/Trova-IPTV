@@ -69,6 +69,22 @@ suspend fun Repo.accountInfo(): String? = withContext(Dispatchers.IO) {
     } catch (_: Exception) { null }
 }
 
+/** True when [url] is a stream of the Xtream account in use (not a recording, a download or another host). */
+internal fun Repo.isProviderLink(url: String): Boolean = xt()?.let { (b, _, _) -> url.startsWith("$b/") } ?: false
+
+/**
+ * Logs in to the provider again (one small request) without downloading any list. This also re-selects the User-Agent the
+ * provider accepts ([httpUa]). False when there is no Xtream login, the server did not answer, or it refused the account.
+ */
+suspend fun Repo.renewLogin(): Boolean = withContext(Dispatchers.IO) {
+    val (b, u, p) = xt() ?: return@withContext false
+    try {
+        val quick = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+        val ui = JSONObject(fetch("$b/player_api.php?username=${Uri.encode(u)}&password=${Uri.encode(p)}", client = quick)).optJSONObject("user_info")
+        ui != null && str(ui, "auth") != "0"
+    } catch (e: Exception) { Diag.note("renewLogin", e); false }
+}
+
 /** Self-test: account status and connection limit (the stream-level probes live in HealthChecker). */
 suspend fun Repo.diagnose(): String = withContext(Dispatchers.IO) {
     val (b, u, p) = xt() ?: return@withContext S(R.string.a_381f58fe)

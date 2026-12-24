@@ -27,6 +27,8 @@ internal class PlayerRuntime {
     var retries by mutableIntStateOf(0)
     var behindWindowRetries by mutableIntStateOf(0)
     var altUsed by mutableStateOf(false)
+    /** Link the provider login was already renewed for, so one failing link renews it only once. */
+    var renewedFor by mutableStateOf("")
     var failoverPos by mutableLongStateOf(-1L)
     var failoverStamp by mutableLongStateOf(0L)
     var everReady by mutableStateOf(false)
@@ -96,6 +98,7 @@ internal class PlayerCore(
     var retries by rt::retries
     var behindWindowRetries by rt::behindWindowRetries
     var altUsed by rt::altUsed
+    var renewedFor by rt::renewedFor
     var failoverPos by rt::failoverPos
     var failoverStamp by rt::failoverStamp
     var everReady by rt::everReady
