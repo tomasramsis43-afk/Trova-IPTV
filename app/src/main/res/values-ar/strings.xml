@@ -893,7 +893,6 @@
     <string name="live_next_at">التالي %1$s · %2$s</string>
     <string name="live_keys_hint">OK مشاهدة · ◀ أزرار القناة · مطوّلًا للخيارات</string>
     <string name="live_player_keys">▲▼ تغيير القناة · ◀ ▶ بين الأزرار · OK اختيار · رجوع إخفاء</string>
-    <string name="home_next_row">التالي: %1$s ▾</string>
     <string name="live_watch">مشاهدة</string>
     <string name="sheet_keys">▲▼ تنقّل · OK تغيير · رجوع إغلاق</string>
     <string name="player_quality">الجودة</string>
@@ -904,4 +903,7 @@
     <string name="sync_data_failed">تعذّرت مزامنة المشاهدة: %1$s</string>
     <string name="sync_err_rules">Firebase رفض الطلب: قواعد Firestore غير منشورة</string>
     <string name="sync_err_size">بيانات المشاهدة أكبر من حد المزامنة</string>
+    <string name="act_resume">استكمال</string>
+    <string name="act_continue_ep">متابعة %1$s</string>
+    <string name="act_play_ep">تشغيل %1$s</string>
 </resources>

@@ -113,7 +113,7 @@ fun MainScreen(vm: AppViewModel) {
     val pageReq = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         if (sideNav) {
-            Content(vm, d, 12.dp, Modifier.fillMaxSize().padding(start = RAIL_W).focusRequester(pageReq).focusGroup())
+            Content(vm, d, 12.dp, Modifier.fillMaxSize().focusRequester(pageReq).focusGroup(), inset = RAIL_W)
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = RAIL_W)) {
                 if (searchOpen || vm.query.isNotEmpty()) {
                     val edge = edgePad(d)
@@ -124,7 +124,7 @@ fun MainScreen(vm: AppViewModel) {
                 }
                 StatusStrip(vm, d)
             }
-            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, enterPage = { runCatching { pageReq.requestFocus() } })
+            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, overArt = onHome, enterPage = { runCatching { pageReq.requestFocus() } })
         } else {
             Content(vm, d, barH, Modifier.fillMaxSize())
             Column(
@@ -179,7 +179,7 @@ private fun AccountPrompt(vm: AppViewModel) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun Content(vm: AppViewModel, d: Device, barH: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, inset: Dp = 0.dp) {
     val searching = vm.query.isNotBlank() && (vm.tab == Tab.Home || vm.tab == Tab.Guide || vm.tab == Tab.Recordings)
     val edge = edgePad(d)
     val key = if (searching) "search" else vm.tab.name
@@ -196,9 +196,9 @@ private fun Content(vm: AppViewModel, d: Device, barH: androidx.compose.ui.unit.
     ) { k ->
         Box(Modifier.fillMaxSize()) {
             if (k == Tab.Home.name) {
-                HomeTab(vm, d)   // full-bleed: manages its own side padding
+                HomeTab(vm, d, inset)   // full-bleed: manages its own side padding
             } else {
-                Box(Modifier.fillMaxSize().padding(start = edge.start, end = edge.end, top = barH + 6.dp)) {
+                Box(Modifier.fillMaxSize().padding(start = inset + edge.start, end = edge.end, top = barH + 6.dp)) {
                     when (k) {
                         "search" -> SearchResults(vm, d)
                         Tab.Guide.name -> GuideTab(vm)
@@ -216,14 +216,16 @@ private fun Content(vm: AppViewModel, d: Device, barH: androidx.compose.ui.unit.
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun HomeTab(vm: AppViewModel, d: Device) {
+private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
     // "Recently watched" needs each watched series' episode list to tell a finished season from a few finished episodes.
     LaunchedEffect(vm.history) { vm.loadFinishedSeriesLists() }
     val shelves = vm.shelves
-    if (shelves.isEmpty() && vm.loading) { SkeletonGrid(d); return }
     if (shelves.isEmpty()) {
-        if (vm.all.isEmpty()) EmptyState(tr(R.string.home_empty), tr(R.string.empty_add_provider) to { vm.openSetup() }, tr(R.string.empty_refresh) to { vm.refresh() })
-        else EmptyState(tr(R.string.home_empty), tr(R.string.empty_refresh) to { vm.refresh() })
+        Box(Modifier.fillMaxSize().padding(start = inset)) {
+            if (vm.loading) SkeletonGrid(d)
+            else if (vm.all.isEmpty()) EmptyState(tr(R.string.home_empty), tr(R.string.empty_add_provider) to { vm.openSetup() }, tr(R.string.empty_refresh) to { vm.refresh() })
+            else EmptyState(tr(R.string.home_empty), tr(R.string.empty_refresh) to { vm.refresh() })
+        }
         return
     }
 
@@ -264,6 +266,20 @@ private fun HomeTab(vm: AppViewModel, d: Device) {
         }
     }
 
+    val contItems = vm.continueItems
+    LaunchedEffect(vm.epg) { while (true) { vm.refreshMatches(); kotlinx.coroutines.delay(5 * 60_000L) } }
+    if (d.tv) {
+        // Feed the details that arrived for THIS title into the shared poster/backdrop store.
+        LaunchedEffect(focus.url, vm.homeInfo) { vm.homeInfo?.takeIf { vm.homeInfoUrl == focus.url }?.let { ArtStore.put(focus, it.poster, it.backdrop) } }
+        val up = listOfNotNull(
+            vm.upcomingMovies.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_movies) to it },
+            vm.upcomingSeries.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_series) to it }
+        )
+        // One row at a time under the title; Up / Down swap the row (see OneRowHome).
+        TvHome(vm, d, focus, inset) { m -> OneRowHome(vm, d, shelves, contItems, up, vm.matches, m) }
+        return
+    }
+
     val heroArt = vm.homeInfo?.backdrop ?: focus.logo
     val palette = rememberArtworkPalette(heroArt)
 
@@ -289,20 +305,10 @@ private fun HomeTab(vm: AppViewModel, d: Device) {
         ) { if (kindOf(focus) == Kind.Live) vm.play(focus) else vm.openDetail(focus) }
     )
     val edge = edgePad(d)
-    val contItems = vm.continueItems
-    LaunchedEffect(vm.epg) { while (true) { vm.refreshMatches(); kotlinx.coroutines.delay(5 * 60_000L) } }
     Column(Modifier.fillMaxSize()) {
         // Edge to edge, starts at the very top of the screen: the floating header sits on this artwork.
-        HomeHero(vm, focus, vm.homeInfo, d, palette, Modifier.fillMaxWidth().height(if (d.tv) d.oneRowHeroHeight else d.heroHeight).then(swipe))
+        HomeHero(vm, focus, vm.homeInfo, d, palette, Modifier.fillMaxWidth().height(d.heroHeight).then(swipe))
         Spacer(Modifier.height(4.dp))
-        // TV: the poster stays put and only ONE row is shown under it; Up / Down swap the row (see OneRowHome).
-        if (d.tv) {
-            val up = listOfNotNull(
-                vm.upcomingMovies.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_movies) to it },
-                vm.upcomingSeries.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_series) to it }
-            )
-            OneRowHome(vm, d, shelves, contItems, up, vm.matches, Modifier.weight(1f).fillMaxWidth())
-        } else {
         // Rows that scroll up under the hero dissolve softly instead of being cut by a hard line; at the very top nothing is faded.
         val homeState = vm.listState("home")
         val topFade = remember(homeState) {
@@ -347,16 +353,15 @@ private fun HomeTab(vm: AppViewModel, d: Device) {
             if (upM.isNotEmpty()) item(key = "upcoming-movies") { UpcomingRow(vm, d, tr(R.string.upcoming_movies), upM, edge.start, edge.end) }
             if (upS.isNotEmpty()) item(key = "upcoming-series") { UpcomingRow(vm, d, tr(R.string.upcoming_series), upS, edge.start, edge.end) }
         }
-        }
     }
 }
 
 /**
- * TV home, one row at a time. The poster stays where it is (taller, ~58% of the screen) and under it only ONE row is
- * visible - nothing above or below it. Down / Up on the remote fade the row out and the next / previous one in
+ * TV home, one row at a time. The title area stays where it is; under it ONE row is active, with the top edge of the
+ * next one at the bottom of the screen. Down / Up on the remote fade the row out and the next / previous one in
  * (continue watching, trending movies, trending series, ...). Up on the first row falls through to the poster and the
  * header as before; Down on the last row does nothing. The row you were on (and the card in it) is remembered when you
- * open a title and come back. Dots on the right show where you are.
+ * open a title and come back.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -414,8 +419,8 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             }
         }
     ) {
-        // Card width from the height that is really left under the poster (row title + caption + next-row hint + padding ~ 114dp).
-        val cardW = ((maxHeight - 114.dp) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
+        // Card width from the height that is really left (row title + caption + padding ~ 101dp, plus the glimpse of the next row).
+        val cardW = ((maxHeight - 101.dp - PEEK_H) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
             val s = shown.coerceIn(0, count - 1)
             val shelf = shelfAt(s)
@@ -425,7 +430,10 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             } else if (hasMatches && s == matchesIdx) {
                 Column(Modifier.padding(top = 8.dp)) { MatchesRow(vm, d, matches, edge.start, edge.end, cardW) }
             } else if (shelf == null) {
-                ContinueRow(vm, d, cont, edge.start, edge.end, Modifier.padding(top = 8.dp), cardW) { k -> lastKey[s] = k }
+                ContinueRow(vm, d, cont, edge.start, edge.end, Modifier.padding(top = 8.dp), cardW) { k ->
+                    lastKey[s] = k
+                    cont.firstOrNull { contKey(it) == k }?.let { vm.homeFocus = it.titleChannel() }
+                }
             } else {
                 Column(Modifier.padding(top = 8.dp)) {
                     Row(
@@ -449,7 +457,7 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
                 }
             }
         }
-        // Hint for the row Down brings in ("Next: Trending ▾"), so the one-row home never hides what is below.
+        // The row Down brings in: its name and the top of its pictures, so the one-row home never hides what is below.
         val nextTitle = (idx + 1).takeIf { it < count }?.let { n ->
             when {
                 n >= base -> up[n - base].first
@@ -459,18 +467,12 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             }
         }
         if (nextTitle != null) {
-            Text(
-                tr(R.string.home_next_row, nextTitle), fontSize = 12.sp, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = edge.start, end = edge.end, bottom = 2.dp)
-            )
-        }
-        // Position dots: always on the physical right edge.
-        androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Column(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                repeat(count) { i ->
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (i == idx) Color.White else Color(0x664B5280)))
-                }
+            val n = idx + 1
+            val art = remember(n, shelves, cont, lead) {
+                if (n >= base || (hasMatches && n == matchesIdx)) emptyList()
+                else shelfAt(n)?.items?.take(7) ?: cont.take(7).map { it.titleChannel() }
             }
+            PeekRow(vm, d, nextTitle, art, cardW, Modifier.align(Alignment.BottomStart))
         }
     }
 }

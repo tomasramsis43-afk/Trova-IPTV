@@ -74,6 +74,9 @@ fun ContinueRow(vm: AppViewModel, d: Device, items: List<ContinueItem>, start: D
     }
 }
 
+/** The movie or series itself (not the episode) behind a Continue watching entry. */
+internal fun ContinueItem.titleChannel(): Channel = if (seriesUrl != null) Channel(-1, title, seriesUrl, poster, group) else play
+
 /** Focus key of a Continue watching card, and the keys of the cards beside card [i]. */
 internal fun contKey(item: ContinueItem) = "cont|" + item.key
 internal fun contBeside(items: List<ContinueItem>, i: Int) = FocusRules.neighbours(i, items.size) { contKey(items[it]) }
@@ -91,7 +94,7 @@ internal fun ContinueCard(
     val shape = RoundedCornerShape(Radius.poster)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The title's own wide artwork (movie or series), same shape for both: never an episode still.
-    val artCh = remember(item.key) { if (item.seriesUrl != null) Channel(-1, item.title, item.seriesUrl, item.poster, item.group) else item.play }
+    val artCh = remember(item.key) { item.titleChannel() }
     val key = contKey(item)
     val fr = rememberCardFocus(vm, key)
     var focused by remember { mutableStateOf(false) }
