@@ -131,6 +131,15 @@ class Store(private val ctx: Context) {
         get() = g.getLong("lastSyncAt", 0L)
         set(v) = g.edit().putLong("lastSyncAt", v).apply()
 
+    /** What decides which titles may be shown; posters saved under other rules are not used (see SplashPosters). */
+    fun splashRules(): String =
+        listOf(scope, currentProfile.id, parentalLevel.name, lockedGroups.sorted(), hiddenGroups.sorted(), hiddenChannels.sorted()).toString().hashCode().toString()
+    fun splashPosters(): List<String> =
+        if (p.getString("splashRules", null) != splashRules()) emptyList()
+        else (p.getString("splashPosters", "") ?: "").split('\n').filter { it.isNotEmpty() }
+    fun saveSplashPosters(l: List<String>, rules: String) =
+        p.edit().putString("splashPosters", l.joinToString("\n")).putString("splashRules", rules).apply()
+
     /** Option: hide the name written under movie/series posters (live channels keep their names). */
     var hidePosterTitles: Boolean
         get() = g.getBoolean("hidePosterTitles", false)

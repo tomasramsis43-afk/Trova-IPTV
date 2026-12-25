@@ -1,0 +1,18 @@
+<!-- The leaves of the logo without its tile, for dark backgrounds (the dark leaf is lighter here). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-4" android:translateY="-4">
+        <group android:rotation="0" android:pivotX="32" android:pivotY="32">
+            <path android:fillColor="#8DB9F0" android:pathData="M30,30C30,15 19,4 4,4C4,19 15,30 30,30Z" />
+        </group>
+        <group android:rotation="90" android:pivotX="32" android:pivotY="32">
+            <path android:fillColor="#F5B69E" android:pathData="M30,30C30,15 19,4 4,4C4,19 15,30 30,30Z" />
+        </group>
+        <group android:rotation="180" android:pivotX="32" android:pivotY="32">
+            <path android:fillColor="#6F68D8" android:pathData="M30,30C30,15 19,4 4,4C4,19 15,30 30,30Z" />
+        </group>
+        <group android:rotation="270" android:pivotX="32" android:pivotY="32">
+            <path android:fillColor="#B7A6EE" android:pathData="M30,30C30,15 19,4 4,4C4,19 15,30 30,30Z" />
+        </group>
+    </group>
+</vector>

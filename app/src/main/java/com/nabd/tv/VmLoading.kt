@@ -122,6 +122,7 @@ internal suspend fun AppViewModel.fetchVod(t: Tab, force: Boolean, silent: Boole
     try {
         if (t == Tab.Movies) movies = repo.loadMovies(force) else series = repo.loadSeries(force)
         warmLists()
+        updateSplashPosters()
         refreshRecs()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
