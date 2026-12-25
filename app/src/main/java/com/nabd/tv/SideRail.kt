@@ -139,5 +139,5 @@ private fun RailItem(
             .semantics { contentDescription = label }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { NIcon(ic, tint, 32.dp) }
+    ) { NIcon(ic, tint, 24.dp) }
 }
