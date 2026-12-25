@@ -36,11 +36,13 @@ class NabdWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             val views = RemoteViews(ctx.packageName, R.layout.widget_continue)
             val item = runCatching {
-                Store(ctx).history().firstOrNull { it.kind != Kind.Live && !it.finished && it.progress > 0.02f }
+                val store = Store(ctx)
+                val allowed = HomeTitles.allowed(store)
+                store.history().firstOrNull { it.kind != Kind.Live && !it.finished && it.progress > 0.02f && allowed(Channel(-1, it.name, it.url, it.logo, it.group)) }
             }.getOrNull()
             val intent: Intent
             if (item != null) {
-                views.setTextViewText(R.id.widget_title, item.name)
+                views.setTextViewText(R.id.widget_title, HomeTitles.clean(item.name))
                 views.setProgressBar(R.id.widget_progress, 100, (item.progress * 100).toInt(), false)
                 views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
                 intent = WatchNext.resumeIntent(ctx, item.url)
