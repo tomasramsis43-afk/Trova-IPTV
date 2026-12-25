@@ -56,6 +56,15 @@ object VmLogic {
     fun followedSeries(favorites: Collection<String>, watched: Collection<String>, later: Collection<String>, cap: Int = 20): List<String> =
         (favorites.filter { it.startsWith("series:") } + watched + later.filter { it.startsWith("series:") }).distinct().take(cap)
 
+    /**
+     * Index of the episode a series page opens on: the one used last, else the one being watched, else the first not finished,
+     * else the first. 0 when the list is empty.
+     */
+    fun startEpisode(eps: List<Episode>, last: String?, watching: String?, finished: (String) -> Boolean): Int {
+        fun at(url: String?) = if (url == null) -1 else eps.indexOfFirst { it.url == url }
+        return at(last).takeIf { it >= 0 } ?: at(watching).takeIf { it >= 0 } ?: eps.indexOfFirst { !finished(it.url) }.coerceAtLeast(0)
+    }
+
     /** The most recent episode of a series (highest season, then number). */
     fun newestEpisode(eps: List<Episode>): Episode? = eps.maxWithOrNull(compareBy({ it.season }, { it.num }))
 

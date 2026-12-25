@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
@@ -451,12 +452,24 @@ internal fun WorksRow(
  * Horizontal episode gallery: landscape 16:9 stills side by side, with the episode number, title and progress
  * BELOW each image. D-pad left/right moves between cards, touch scrolls naturally. LazyRow only composes
  * (and therefore only loads images for) the cards near the viewport.
+ * On TV the row holds the whole series: going past the last episode of a season enters the next one and the season mark
+ * follows; choosing a season jumps to its first episode. On touch screens the row holds the chosen season.
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
     val seasons = vm.episodes.map { it.season }.distinct()
-    if (seasons.size > 1 && d.tv) SeasonBar(seasons, vm.season, edge) { vm.selectSeason(it) }
+    val eps = remember(vm.episodes, if (d.tv) 0 else vm.season) {
+        if (d.tv) vm.episodes.distinctBy { it.url } else vm.episodes.filter { it.season == vm.season }
+    }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var focusedEp by remember(s.url) { mutableStateOf(vm.epFocusUrl) }     // the remote lands here when it comes to the row
+    if (seasons.size > 1 && d.tv) SeasonBar(seasons, vm.season, edge) { n ->
+        vm.selectSeason(n)
+        val i = eps.indexOfFirst { it.season == n }
+        if (i >= 0) { focusedEp = eps[i].url; scope.launch { listState.scrollToItem(i) } }
+    }
     else if (seasons.size > 1) {
         Row(
             Modifier.padding(start = edge.start, end = edge.end).horizontalScroll(rememberScrollState()),
@@ -472,36 +485,48 @@ internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
         if (!vm.epLoading && vm.episodes.isEmpty() && vm.error == null) Text(tr(R.string.detail_no_eps), color = TextSecondary)
     }
 
-    val eps = vm.episodes.filter { it.season == vm.season }
-    // Land where the user was (returning from playback); first time: the first episode not yet finished.
-    val remembered = vm.epFocusUrl?.let { u -> eps.indexOfFirst { it.url == u } }?.takeIf { it >= 0 }
-    val target = remembered ?: eps.indexOfFirst { e -> vm.store.historyOf(e.url).let { it == null || !it.finished } }.coerceAtLeast(0)
-    val listState = rememberLazyListState()
+    // Land where the user was (returning from playback); first time: the episode being watched, else the first not finished.
+    val history = vm.historyByUrl
+    val watching = vm.continueItems.firstOrNull { it.seriesUrl == s.url }?.episodeUrl
+    val target = remember(eps, history, watching, focusedEp) { VmLogic.startEpisode(eps, focusedEp, watching) { history[it]?.finished == true } }
     val epFocus = remember { FocusRequester() }
-    LaunchedEffect(eps.size, vm.season) {
+    LaunchedEffect(eps.size, if (d.tv) 0 else vm.season) {
         if (eps.isNotEmpty()) {
             runCatching { listState.scrollToItem(target) }
-            if (d.tv && remembered != null) {
+            if (d.tv) eps.getOrNull(target)?.season?.let { if (it != vm.season) vm.selectSeason(it) }
+            if (d.tv && vm.epFocusUrl != null && eps.any { it.url == vm.epFocusUrl }) {
                 kotlinx.coroutines.delay(200)
                 runCatching { epFocus.requestFocus() }
             }
         }
     }
-    val anyStory = d.tv && eps.any { it.plot.isNotBlank() || it.title.isNotBlank() }
-    var focusedEp by remember(vm.season) { mutableStateOf(vm.epFocusUrl) }
+    val anyStory = remember(eps) { d.tv && eps.any { it.plot.isNotBlank() || it.title.isNotBlank() } }
+    val prepared = remember(s.url) { HashSet<Int>() }       // seasons whose pictures were asked for ahead of time
     val cardW = when { d.tv -> 290.dp; d.widthDp >= 600 -> 230.dp; else -> 184.dp }
     LazyRow(
         state = listState,
+        modifier = if (d.tv) Modifier.focusProperties {
+            enter = { if (listState.layoutInfo.visibleItemsInfo.any { it.index == target }) epFocus else FocusRequester.Default }
+        }.focusGroup() else Modifier,
         horizontalArrangement = Arrangement.spacedBy(if (d.tv) 18.dp else 12.dp),
         contentPadding = PaddingValues(start = edge.start, end = edge.end, top = 12.dp, bottom = 8.dp)
     ) {
         itemsIndexed(eps, key = { _, e -> e.url }) { idx, e ->
-            if (d.tv) TvEpisodeCard(
-                e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, width = cardW, storySpace = anyStory,
-                focusRequester = if (idx == target) epFocus else null,
-                onFocused = { vm.epFocusUrl = e.url; focusedEp = e.url },
-                onClick = { vm.epFocusUrl = e.url; vm.playEpisode(s, e) }
-            ) else EpisodeCard(
+            if (d.tv) Row {
+                if (idx > 0 && eps[idx - 1].season != e.season) Spacer(Modifier.width(30.dp))      // a new season starts here
+                TvEpisodeCard(
+                    e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, width = cardW, storySpace = anyStory,
+                    focusRequester = if (idx == target) epFocus else null,
+                    onFocused = {
+                        vm.epFocusUrl = e.url; focusedEp = e.url
+                        if (e.season != vm.season) vm.selectSeason(e.season)
+                        // The season next door gets its pictures and stories before the remote reaches it.
+                        listOfNotNull(eps.getOrNull(idx + 4), eps.getOrNull(idx - 4)).map { it.season }.distinct()
+                            .forEach { if (it != e.season && prepared.add(it)) vm.loadStills(s, it) }
+                    },
+                    onClick = { vm.epFocusUrl = e.url; vm.playEpisode(s, e) }
+                )
+            } else EpisodeCard(
                 e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, d = d, width = cardW,
                 focusRequester = if (idx == target) epFocus else null,
                 onFocused = { vm.epFocusUrl = e.url; focusedEp = e.url },
@@ -509,14 +534,14 @@ internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
             )
         }
     }
-    val selEp = eps.firstOrNull { it.url == focusedEp } ?: eps.getOrNull(target)
+    val selEp = eps.getOrNull(target)
     if (selEp != null && DownloadRules.isDownloadable(selEp.url)) {
         Row(Modifier.padding(start = edge.start, end = edge.end, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             DownloadButton(
                 vm, "${s.name} · ${tr(R.string.ep_label, selEp.season, selEp.num)}", selEp.url, s.logo, Accent,
                 label = tr(R.string.dl_ep, selEp.season, selEp.num)
             )
-            DownloadSeasonButton(vm, s, eps)
+            DownloadSeasonButton(vm, s, if (d.tv) eps.filter { it.season == selEp.season } else eps)
         }
     }
 }
@@ -623,14 +648,24 @@ private fun TvEpisodeCard(
     }
 }
 
-/** Seasons in the middle above the episodes on TV. The remote always enters on the season that is showing. */
+/**
+ * Seasons in the middle above the episodes on TV. The remote always enters on the season that is showing, and the bar keeps
+ * that season in view when there are more than fit.
+ */
 @OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun SeasonBar(seasons: List<Int>, current: Int, edge: EdgePad, onPick: (Int) -> Unit) {
     val reqs = remember(seasons) { seasons.associateWith { FocusRequester() } }
+    val bar = rememberScrollState()
+    val middles = remember(seasons) { HashMap<Int, Float>() }       // middle of each season's button inside the bar
+    // Scrolls the bar itself: asking for the button to be brought into view would move the page as well.
+    LaunchedEffect(current, seasons) {
+        androidx.compose.runtime.withFrameNanos { }
+        middles[current]?.let { bar.animateScrollTo((it - bar.viewportSize / 2f).toInt().coerceIn(0, bar.maxValue)) }
+    }
     Box(Modifier.fillMaxWidth().padding(start = edge.start, end = edge.end, bottom = 12.dp), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.focusProperties { enter = { reqs[current] ?: FocusRequester.Default } }.focusGroup().horizontalScroll(rememberScrollState()),
+            Modifier.focusProperties { enter = { reqs[current] ?: FocusRequester.Default } }.focusGroup().horizontalScroll(bar),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             seasons.forEach { n ->
@@ -638,7 +673,8 @@ private fun SeasonBar(seasons: List<Int>, current: Int, edge: EdgePad, onPick: (
                 Text(
                     tr(R.string.detail_season, n), fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     color = if (focused) Bg else Ink,
-                    modifier = Modifier.focusRequester(reqs.getValue(n)).onFocusChanged { focused = it.isFocused }
+                    modifier = Modifier.onGloballyPositioned { middles[n] = it.positionInParent().x + it.size.width / 2f }
+                        .focusRequester(reqs.getValue(n)).onFocusChanged { focused = it.isFocused }
                         .clip(RoundedCornerShape(50))
                         .background(if (focused) Ink else if (n == current) Ink.copy(alpha = 0.20f) else Color.Transparent)
                         .clickable { onPick(n) }.padding(horizontal = 24.dp, vertical = 9.dp)
