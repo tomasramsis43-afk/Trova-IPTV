@@ -71,7 +71,7 @@ fun UpcomingRow(vm: AppViewModel, d: Device, title: String, list: List<UpcomingI
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                title, fontSize = if (d.tv) 17.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink,
+                title, fontSize = if (d.tv) 19.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
             )
             if (d.touch) {
@@ -83,7 +83,7 @@ fun UpcomingRow(vm: AppViewModel, d: Device, title: String, list: List<UpcomingI
                 }
                 Spacer(Modifier.width(8.dp))
             }
-            Text("${list.size}", fontSize = 12.sp, color = TextMuted)
+            if (!d.tv) Text("${list.size}", fontSize = 12.sp, color = TextMuted)
         }
         LazyRow(
             state = vm.listState("row:$title"),

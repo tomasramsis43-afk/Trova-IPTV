@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -102,6 +103,44 @@ fun IconBtn(ic: Ic, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Co
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { NIcon(ic, tint, 22.dp) }
+}
+
+/**
+ * Button on the TV home and title pages. The main action is a solid light button, the others a quiet fill; the focused one is
+ * solid with an accent ring standing just outside it, so it reads from the sofa on any artwork.
+ */
+@Composable
+fun PageBtn(
+    text: String, modifier: Modifier = Modifier, primary: Boolean = false, selected: Boolean = false,
+    icon: Ic? = null, description: String? = null, onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val solid = primary || focused
+    val fg = if (solid) Bg else if (selected) Accent else Ink
+    val ring = Accent
+    Row(
+        modifier.height(LocalDevice.current.control)
+            .onFocusChanged { focused = it.isFocused }
+            .drawBehind {
+                if (!focused) return@drawBehind
+                val gap = 4.5.dp.toPx(); val r = 12.dp.toPx() + gap
+                drawRoundRect(
+                    ring, topLeft = androidx.compose.ui.geometry.Offset(-gap, -gap),
+                    size = androidx.compose.ui.geometry.Size(size.width + 2 * gap, size.height + 2 * gap),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(FocusRing.toPx())
+                )
+            }
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (solid) Ink else if (selected) Accent.copy(alpha = 0.2f) else Ink.copy(alpha = 0.14f))
+            .semantics { if (description != null) contentDescription = description; this.selected = selected }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (text.isEmpty()) 13.dp else 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (icon != null) NIcon(icon, fg, 20.dp)
+        if (text.isNotEmpty()) androidx.compose.material3.Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 /** Glass search pill. On touch devices it can fill the available width; on TV it stays compact until used. */

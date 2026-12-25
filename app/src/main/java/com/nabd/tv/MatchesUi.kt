@@ -34,10 +34,10 @@ fun MatchesRow(vm: AppViewModel, d: Device, list: List<Matches.Match>, start: Dp
     Column {
         Row(Modifier.fillMaxWidth().padding(start = start, end = end, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr(R.string.matches_today), fontSize = if (d.tv) 17.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink,
+                tr(R.string.matches_today), fontSize = if (d.tv) 19.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
             )
-            Text("${shown.size}", fontSize = 12.sp, color = TextMuted)
+            if (!d.tv) Text("${shown.size}", fontSize = 12.sp, color = TextMuted)
         }
         LazyRow(
             state = vm.listState("row:matches"),

@@ -61,6 +61,7 @@ import coil.compose.AsyncImage
 @Composable
 fun DetailScreen(vm: AppViewModel) {
     val c = vm.detail ?: return
+    if (LocalDevice.current.tv) { TvDetailScreen(vm, c); return }
     val isSeries = kindOf(c) == Kind.Series
     // Series with a current episode (in progress, or the next one after a finished episode): drives the "continue" button.
     val contItem = if (isSeries) vm.continueItems.firstOrNull { it.seriesUrl == c.url }?.takeIf { ci ->
@@ -350,7 +351,7 @@ fun DetailScreen(vm: AppViewModel) {
 /** Full-page details (complete synopsis, director, cast, genre): opened from the synopsis box. D-pad Up/Down scroll, OK / Back close. */
 @OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FullDetails(name: String, typeLabel: String, info: VodInfo, focus: FocusRequester, edge: EdgePad, narrow: Boolean, onClose: () -> Unit) {
+internal fun FullDetails(name: String, typeLabel: String, info: VodInfo, focus: FocusRequester, edge: EdgePad, narrow: Boolean, onClose: () -> Unit) {
     val st = rememberScrollState()
     val scope = rememberCoroutineScope()
     val step = with(androidx.compose.ui.platform.LocalDensity.current) { 140.dp.toPx() }
@@ -410,7 +411,7 @@ private fun castPeople(info: VodInfo?): List<Person> {
 /** One round photo per actor (initials when there is no photo) with the name below. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CastRow(info: VodInfo?, edge: EdgePad) {
+internal fun CastRow(info: VodInfo?, edge: EdgePad) {
     val people = castPeople(info)
     if (people.isEmpty()) return
     Spacer(Modifier.height(14.dp))
@@ -432,7 +433,7 @@ private fun CastRow(info: VodInfo?, edge: EdgePad) {
 
 /** Library titles that feature the same lead actors. */
 @Composable
-private fun WorksRow(
+internal fun WorksRow(
     vm: AppViewModel, edge: EdgePad,
     works: List<Channel> = vm.castWorks, titleRes: Int = R.string.detail_cast_works, keyPrefix: String = "cw|", titleText: String? = null
 ) {
@@ -452,7 +453,7 @@ private fun WorksRow(
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
+internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
     val seasons = vm.episodes.map { it.season }.distinct()
     if (seasons.size > 1) {
         Row(
@@ -484,7 +485,8 @@ private fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
             }
         }
     }
-    val cardW = when { d.tv -> 250.dp; d.widthDp >= 600 -> 230.dp; else -> 184.dp }
+    var focusedEp by remember(vm.season) { mutableStateOf(vm.epFocusUrl) }
+    val cardW = when { d.tv -> 190.dp; d.widthDp >= 600 -> 230.dp; else -> 184.dp }
     LazyRow(
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(if (d.tv) 18.dp else 12.dp),
@@ -494,12 +496,16 @@ private fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
             EpisodeCard(
                 e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, d = d, width = cardW,
                 focusRequester = if (idx == target) epFocus else null,
-                onFocused = { vm.epFocusUrl = e.url },
+                onFocused = { vm.epFocusUrl = e.url; focusedEp = e.url },
                 onClick = { vm.epFocusUrl = e.url; vm.playEpisode(s, e) }
             )
         }
     }
-    val selEp = eps.firstOrNull { it.url == vm.epFocusUrl } ?: eps.getOrNull(target)
+    val selEp = eps.firstOrNull { it.url == focusedEp } ?: eps.getOrNull(target)
+    if (d.tv && selEp != null && selEp.plot.isNotBlank()) Text(
+        selEp.plot, fontSize = 13.sp, lineHeight = 20.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = edge.start, end = edge.end).widthIn(max = 620.dp)
+    )
     if (selEp != null && DownloadRules.isDownloadable(selEp.url)) {
         Row(Modifier.padding(start = edge.start, end = edge.end, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             DownloadButton(
@@ -524,7 +530,7 @@ private fun EpisodeCard(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) 1.07f else 1f, tween(170), label = "epZoom")
+    val sc by animateFloatAsState(if (focused) 1.05f else 1f, tween(170), label = "epZoom")
     val real = !e.image.isNullOrBlank()
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -532,30 +538,28 @@ private fun EpisodeCard(
             .scale(sc)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
-            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick)   // no default focus overlay: the white ring on the picture is the only focus mark
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick)   // no default focus overlay: the accent ring on the picture is the only focus mark
     ) {
-        // Clean 16:9 still: no number, no icon, no overlay — only a focus ring + glow when selected.
+        // Clean 16:9 still: only the watched line along its bottom and a focus ring.
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .softShadow(shape, 6.dp, Color.Black)   // focus is the white ring only: no white glow spilling over the title and the icons
                 .clip(shape).background(SurfHigh)
-                .border(if (focused) 2.5.dp else 0.dp, Color.White, shape)
+                .then(if (focused) Modifier.border(FocusRing, Accent, shape) else Modifier)
         ) {
             AsyncImage(
                 model = if (real) e.image else fallback, contentDescription = null,
                 contentScale = ContentScale.Crop, alpha = if (real) 1f else 0.45f,
                 modifier = Modifier.fillMaxSize()
             )
-        }
-        // Everything textual lives BELOW the image.
-        if (h != null && h.progress > 0f && h.finished.not()) {
-            Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(Ink.copy(alpha = 0.16f))) {
-                Box(Modifier.fillMaxWidth(h.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Accent))
+            val seen = if (h?.finished == true) 1f else h?.progress?.coerceIn(0f, 1f) ?: 0f
+            if (seen > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+                Box(Modifier.fillMaxWidth(seen).fillMaxHeight().background(Color.White))
             }
         }
+        // Everything textual lives BELOW the image.
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.ep_number, e.num), fontSize = if (d.tv) 13.sp else 12.sp, color = Accent, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(tr(R.string.ep_number, e.num), fontSize = if (d.tv) 13.sp else 12.sp, color = Ink, fontWeight = FontWeight.Bold, maxLines = 1)
             if (h?.finished == true) Text(tr(R.string.ep_watched), fontSize = 12.sp, color = TextMuted, maxLines = 1)
         }
         if (e.title.isNotBlank()) {
@@ -564,7 +568,7 @@ private fun EpisodeCard(
                 overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold
             )
         }
-        if (e.plot.isNotBlank() && d.heightDp >= 500) {
+        if (e.plot.isNotBlank() && !d.tv && d.heightDp >= 500) {   // TV: under the row, for the episode in focus
             Text(e.plot, fontSize = 12.sp, lineHeight = 15.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -573,7 +577,7 @@ private fun EpisodeCard(
 /** The other copies of this title: the one on screen (ticked) and the rest. A movie starts playing; a series opens its own page. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun VersionChips(vm: AppViewModel, c: Channel, versions: List<Channel>) {
+internal fun VersionChips(vm: AppViewModel, c: Channel, versions: List<Channel>) {
     val all = listOf(c) + versions
     val labels = all.mapIndexed { i, v ->
         val g = v.group.trim()

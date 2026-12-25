@@ -70,10 +70,10 @@ data class Device(val form: FormFactor, val widthDp: Int, val heightDp: Int) {
     }
 
     /**
-     * TV home with one row at a time: the poster takes ~58% of the screen height, the single visible row gets the rest
-     * (never less than ~200dp, so a row with its title and card captions always fits).
+     * TV home: height of the name / facts / buttons area above the visible row. The row, its captions and the glimpse of the
+     * next one need ~246dp; on bigger screens the extra height is shared.
      */
-    val oneRowHeroHeight: Dp get() = minOf(heightDp * 0.58f, heightDp - 200f).dp.coerceIn(150.dp, 420.dp)
+    val oneRowHeroHeight: Dp get() = minOf(heightDp * 0.54f, heightDp - 246f).dp.coerceIn(150.dp, 440.dp)
 
     /** Columns for dashboard-style screens (settings). */
     val dashboardColumns: Int get() = when {

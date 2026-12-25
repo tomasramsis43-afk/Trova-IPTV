@@ -70,7 +70,7 @@ private fun tabIcon(t: Tab): Ic = when (t) {
  */
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, enterPage: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, enterPage: () -> Unit, modifier: Modifier = Modifier) {
     val tabs = visibleTabs(vm)
     val reqs = remember { Tab.entries.associateWith { FocusRequester() } }
     var hasFocus by remember { mutableStateOf(false) }
@@ -92,7 +92,7 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, enterPage: () -> U
     Box(modifier.fillMaxSize().drawBehind { if (expanded) drawRect(Color.Black.copy(alpha = 0.5f)) }) {
         Column(
             Modifier.width(w).fillMaxHeight()
-                .background(if (expanded) Surf else Bg)
+                .background(if (expanded) Surf else if (overArt) Color.Transparent else Bg)
                 .onFocusChanged {
                     if (it.hasFocus && !hasFocus) askedFor = FocusRules.menuAskedFor(vm.lastKey, android.os.SystemClock.uptimeMillis() - vm.lastKeyAt, rtl)
                     hasFocus = it.hasFocus
