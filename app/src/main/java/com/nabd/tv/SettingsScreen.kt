@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -19,11 +20,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -38,11 +42,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Settings are a dashboard, not a long list.
+ * Settings are split into areas, not one long list.
  *
- * The landing page shows one card per area; opening a card pushes a dedicated sub-page that only
- * contains the options of that area, grouped in readable blocks. Every option that existed before
- * is still reachable — nothing was dropped in the redesign.
+ * TV: the areas stay on the start side and the options of the one under the remote show beside them ([TvSettings]).
+ * Touch: one card per area; opening a card pushes a sub-page with only the options of that area.
  */
 enum class SettingsPage(@StringRes val titleRes: Int,@StringRes val subtitleRes: Int, val icon: Ic) {
     Appearance(R.string.a_734eab8e, R.string.a_c9f86b2e, Ic.Palette),
@@ -63,23 +66,6 @@ enum class SettingsPage(@StringRes val titleRes: Int,@StringRes val subtitleRes:
     val title: String get() = S(titleRes)
     val subtitle: String get() = S(subtitleRes)
 
-}
-
-private fun accentFor(p: SettingsPage): Color = when (p) {
-    SettingsPage.Appearance -> Color(0xFF8C8FFF)
-    SettingsPage.Display -> Color(0xFF5FB8FF)
-    SettingsPage.Audio -> Color(0xFF69DDBB)
-    SettingsPage.Subtitles -> Color(0xFFFFB36B)
-    SettingsPage.Playback -> Color(0xFFC29BFF)
-    SettingsPage.Network -> Color(0xFF57CCF0)
-    SettingsPage.Account -> Color(0xFFE5B567)
-    SettingsPage.Profiles -> Color(0xFF8BD3A8)
-    SettingsPage.Parental -> Color(0xFFFF8E8E)
-    SettingsPage.Notifications -> Color(0xFFFFD166)
-    SettingsPage.Storage -> Color(0xFF9AA6FF)
-    SettingsPage.Language -> Color(0xFF62E0D4)
-    SettingsPage.Remote -> Color(0xFFFF9FBF)
-    SettingsPage.About -> Color(0xFFA9B4C6)
 }
 
 /**
@@ -104,15 +90,12 @@ fun SettingsScreen(vm: AppViewModel) {
     fun upd(f: () -> Unit) { f(); tick++ }
     if (tick < 0) return
 
-    BackHandler { if (page != null) page = null else vm.closeSettings() }
-
-    // TV: first entry lands on the first card instead of the back button.
-    LaunchedEffect(Unit) {
-        if (dash.tv && lastPage == null) {
-            delay(120)
-            runCatching { reqs.getValue(SettingsPage.entries.first()).requestFocus() }
-        }
+    if (dash.tv) {
+        CompositionLocalProvider(LocalSettingsRev provides tick) { TvSettings(vm, s, dash, ::upd) }
+        return
     }
+
+    BackHandler { if (page != null) page = null else vm.closeSettings() }
 
     // Returning from a sub-page lands on the card that was opened.
     LaunchedEffect(page) {
@@ -138,7 +121,83 @@ fun SettingsScreen(vm: AppViewModel) {
     }
 }
 
-/* ───────────────────────── dashboard ───────────────────────── */
+/* ───────────────────────── TV: areas beside their options ───────────────────────── */
+
+/**
+ * Moving over an area shows its options at once; the arrow towards them goes in, and coming back always lands on the area
+ * that is open. Back steps from the options to the areas, then leaves.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun TvSettings(vm: AppViewModel, s: Store, d: Device, upd: (() -> Unit) -> Unit) {
+    var page by rememberSaveable { mutableStateOf(SettingsPage.entries.first()) }
+    var inOptions by remember { mutableStateOf(false) }
+    val reqs = remember { SettingsPage.entries.associateWith { FocusRequester() } }
+    LaunchedEffect(Unit) { reqs.getValue(page).focusWhenReady() }
+    BackHandler { if (inOptions) runCatching { reqs.getValue(page).requestFocus() } else vm.closeSettings() }
+
+    Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 48.dp, top = 24.dp)) {
+        Column(Modifier.width(250.dp).fillMaxHeight()) {
+            Text(
+                S(R.string.a_90b6c869), fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                modifier = Modifier.padding(start = 14.dp, bottom = 12.dp)
+            )
+            Column(
+                Modifier.weight(1f).focusProperties { enter = { reqs.getValue(page) } }.focusGroup()
+                    .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                SettingsPage.entries.forEach { p ->
+                    AreaRow(p, selected = p == page, Modifier.focusRequester(reqs.getValue(p))) { page = p }
+                }
+            }
+        }
+        Spacer(Modifier.width(32.dp))
+        key(page) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().onFocusChanged { inOptions = it.hasFocus }.focusGroup()
+                    .verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column {
+                    Text(page.title, fontSize = 22.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text(page.subtitle, fontSize = 14.sp, lineHeight = 20.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                PageContent(vm, s, page, upd)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun AreaRow(p: SettingsPage, selected: Boolean, modifier: Modifier, onShow: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val fg = if (focused) Bg else if (selected) Accent else Ink
+    Row(
+        modifier.fillMaxWidth().height(44.dp)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onShow() }
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (focused) Ink else if (selected) Accent.copy(alpha = 0.14f) else Color.Transparent)
+            // OK does the same as the arrow: into the options of this area.
+            .clickable(role = Role.Tab) {
+                onShow()
+                focus.moveFocus(if (rtl) androidx.compose.ui.focus.FocusDirection.Left else androidx.compose.ui.focus.FocusDirection.Right)
+            }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        NIcon(p.icon, fg, 20.dp)
+        Text(
+            p.title, fontSize = 16.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Normal, color = fg,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/* ───────────────────────── touch: dashboard ───────────────────────── */
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -155,7 +214,7 @@ private fun Dashboard(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text(S(R.string.a_90b6c869), fontSize = if (d.tv) 30.sp else 24.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(S(R.string.a_90b6c869), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text(
                     S(R.string.a_8983b03b),
                     fontSize = 12.sp, color = TextSecondary, modifier = Modifier.padding(top = 2.dp)
@@ -167,12 +226,12 @@ private fun Dashboard(
         LazyVerticalGrid(
             columns = GridCells.Fixed(d.dashboardColumns),
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(if (d.tv) 14.dp else 10.dp),
-            verticalArrangement = Arrangement.spacedBy(if (d.tv) 14.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 28.dp)
         ) {
             items(SettingsPage.entries.toList(), key = { it.name }) { p ->
-                SettingsCard(page = p, tv = d.tv, focusRequester = reqs.getValue(p)) { onOpen(p) }
+                SettingsCard(page = p, focusRequester = reqs.getValue(p)) { onOpen(p) }
             }
         }
     }
@@ -182,13 +241,11 @@ private fun Dashboard(
 @Composable
 private fun SettingsCard(
     page: SettingsPage,
-    tv: Boolean,
     focusRequester: FocusRequester,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (focused) 1.03f else 1f, tween(140), label = "setZoom")
-    val tint = accentFor(page)
     val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier
@@ -200,16 +257,16 @@ private fun SettingsCard(
             .background(if (focused) SurfHigh else Surf)
             .then(if (focused) Modifier.border(FocusRing, Accent, shape) else Modifier)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = if (tv) 16.dp else 14.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Box(
-            Modifier.size(if (tv) 42.dp else 38.dp).clip(RoundedCornerShape(12.dp))
-                .background(tint.copy(alpha = 0.16f)),
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                .background(Accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
-        ) { NIcon(page.icon, tint, if (tv) 23.dp else 21.dp) }
+        ) { NIcon(page.icon, Accent, 21.dp) }
         Spacer(Modifier.height(12.dp))
         Text(
-            page.title, fontSize = if (tv) 15.sp else 14.sp, fontWeight = FontWeight.Bold, color = Ink,
+            page.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink,
             maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         Text(
@@ -233,7 +290,6 @@ private fun PageView(
     /** Changes after every edit so this frame is not skipped; the pages and groups inside follow [LocalSettingsRev]. */
     @Suppress("UNUSED_PARAMETER") rev: Int = 0
 ) {
-    val tint = accentFor(page)
     Column(Modifier.fillMaxSize().padding(start = d.pad, end = d.pad, top = 6.dp)) {
         Row(
             Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -241,12 +297,12 @@ private fun PageView(
         ) {
             MBtn(S(R.string.a_328ddce5), filled = false) { onBack() }
             Box(
-                Modifier.size(if (d.tv) 42.dp else 36.dp).clip(RoundedCornerShape(11.dp))
-                    .background(tint.copy(alpha = 0.16f)),
+                Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
+                    .background(Accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
-            ) { NIcon(page.icon, tint, if (d.tv) 22.dp else 19.dp) }
+            ) { NIcon(page.icon, Accent, 19.dp) }
             Column(Modifier.weight(1f)) {
-                Text(page.title, fontSize = if (d.tv) 24.sp else 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(page.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text(page.subtitle, fontSize = 12.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -255,23 +311,28 @@ private fun PageView(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 34.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            when (page) {
-                SettingsPage.Appearance -> AppearancePage(vm, s, upd)
-                SettingsPage.Display -> DisplayPage(vm, s, upd)
-                SettingsPage.Audio -> AudioPage(vm, s, upd)
-                SettingsPage.Subtitles -> SubtitlePage(vm, s, upd)
-                SettingsPage.Playback -> PlaybackPage(vm, s, upd)
-                SettingsPage.Network -> NetworkPage(vm, s, upd)
-                SettingsPage.Account -> AccountPage(vm, s, upd)
-                SettingsPage.Profiles -> ProfilePage(vm, upd)
-                SettingsPage.Parental -> ParentalPage(vm, s, upd)
-                SettingsPage.Notifications -> NotificationPage(vm, s, upd)
-                SettingsPage.Storage -> StoragePage(vm, s, upd)
-                SettingsPage.Language -> LanguagePage(vm, s, upd)
-                SettingsPage.Remote -> RemotePage(vm, s, upd)
-                SettingsPage.About -> AboutPage(vm, upd)
-            }
+            PageContent(vm, s, page, upd)
         }
+    }
+}
+
+@Composable
+private fun PageContent(vm: AppViewModel, s: Store, page: SettingsPage, upd: (() -> Unit) -> Unit) {
+    when (page) {
+        SettingsPage.Appearance -> AppearancePage(vm, s, upd)
+        SettingsPage.Display -> DisplayPage(vm, s, upd)
+        SettingsPage.Audio -> AudioPage(vm, s, upd)
+        SettingsPage.Subtitles -> SubtitlePage(vm, s, upd)
+        SettingsPage.Playback -> PlaybackPage(vm, s, upd)
+        SettingsPage.Network -> NetworkPage(vm, s, upd)
+        SettingsPage.Account -> AccountPage(vm, s, upd)
+        SettingsPage.Profiles -> ProfilePage(vm, upd)
+        SettingsPage.Parental -> ParentalPage(vm, s, upd)
+        SettingsPage.Notifications -> NotificationPage(vm, s, upd)
+        SettingsPage.Storage -> StoragePage(vm, s, upd)
+        SettingsPage.Language -> LanguagePage(vm, s, upd)
+        SettingsPage.Remote -> RemotePage(vm, s, upd)
+        SettingsPage.About -> AboutPage(vm, upd)
     }
 }
 
@@ -283,12 +344,12 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     if (LocalSettingsRev.current < 0) return   // re-run the rows below after every edit (see LocalSettingsRev)
     Column {
         Text(
-            title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary,
+            title, fontSize = if (LocalDevice.current.tv) 14.sp else 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary,
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
         )
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(Surf).border(1.dp, Hairline, RoundedCornerShape(16.dp))
+                .background(Surf)
                 .padding(vertical = 4.dp),
             content = content
         )
@@ -296,7 +357,7 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 /**
- * One option row. Focus is shown by an accent wash plus an accent outline, so it stays obvious from the sofa.
+ * One option row. The one under the remote is solid light, like the rows of the live list and the side menu.
  * [checked] turns the row into an on/off switch (drawn as a switch and announced as one by screen readers).
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -311,12 +372,12 @@ private fun Row2(
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     val showFocus = focused && onClick != null
+    val tv = LocalDevice.current.tv
     Row(
         Modifier.fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 1.dp)
             .clip(shape)
-            .background(if (showFocus) Accent.copy(alpha = 0.12f) else Color.Transparent)
-            .border(2.dp, if (showFocus) Accent.copy(alpha = 0.85f) else Color.Transparent, shape)
+            .background(if (showFocus) Ink else Color.Transparent)
             .onFocusChanged { focused = it.isFocused }
             .then(
                 if (onClick == null) Modifier
@@ -325,12 +386,12 @@ private fun Row2(
                     .clickable(enabled = enabled, role = Role.Switch, onClick = onClick)
                 else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             )
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .padding(horizontal = 10.dp, vertical = if (tv) 12.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            label, fontSize = 14.sp, lineHeight = 18.sp,
-            color = if (enabled) Ink else TextMuted, modifier = Modifier.weight(1f)
+            label, fontSize = if (tv) 16.sp else 14.sp, lineHeight = if (tv) 22.sp else 18.sp,
+            color = if (!enabled) TextMuted else if (showFocus) Bg else Ink, modifier = Modifier.weight(1f)
         )
         if (checked != null) {
             Spacer(Modifier.width(12.dp))
@@ -338,8 +399,8 @@ private fun Row2(
         } else if (value.isNotEmpty()) {
             Spacer(Modifier.width(12.dp))
             Text(
-                value, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                color = if (enabled) Accent else TextMuted, maxLines = 1
+                value, fontSize = if (tv) 14.sp else 12.5.sp, fontWeight = FontWeight.SemiBold,
+                color = if (!enabled) TextMuted else if (showFocus) Bg.copy(alpha = 0.72f) else Accent, maxLines = 1
             )
         }
     }
@@ -371,7 +432,7 @@ private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) =
 @Composable
 private fun Note(text: String) {
     Text(
-        text, fontSize = 12.sp, lineHeight = 17.sp, color = TextMuted,
+        text, fontSize = if (LocalDevice.current.tv) 13.sp else 12.sp, lineHeight = if (LocalDevice.current.tv) 19.sp else 17.sp, color = TextMuted,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
