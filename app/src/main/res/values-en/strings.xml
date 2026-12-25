@@ -39,6 +39,7 @@
     <string name="no_results">No results</string>
     <string name="multi_view_btn">▦ Multi-view (%1$d)</string>
     <string name="multi_chip">▦ Multi (%1$d)</string>
+    <string name="see_all">See all</string>
     <string name="items_count">%1$d items</string>
     <string name="search_results">Search results: %1$d</string>
     <string name="search_epg">Guide programmes (%1$d)</string>

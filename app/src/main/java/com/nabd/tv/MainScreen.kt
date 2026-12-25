@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
@@ -47,12 +46,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,9 +94,9 @@ fun MainScreen(vm: AppViewModel) {
         }
     }
 
-    // The header floats ON TOP of the page. On Home the hero artwork runs behind it (edge to edge);
+    // The header floats ON TOP of the page. On Home (and the rows of Movies / Series on TV) the artwork runs behind it (edge to edge);
     // on the other pages the content simply starts below the measured header height.
-    val onHome = vm.tab == Tab.Home && vm.query.isBlank()
+    val onArt = (vm.tab == Tab.Home && vm.query.isBlank()) || vodRowsShown(vm, d)
     val density = androidx.compose.ui.platform.LocalDensity.current
     var barH by remember { mutableStateOf(0.dp) }
     val sideNav = d.tv && vm.sideNavOn          // optional TV layout: vertical menu on the start edge instead of the top bar
@@ -124,14 +117,14 @@ fun MainScreen(vm: AppViewModel) {
                 }
                 StatusStrip(vm, d)
             }
-            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, overArt = onHome, enterPage = { runCatching { pageReq.requestFocus() } })
+            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, overArt = onArt, enterPage = { runCatching { pageReq.requestFocus() } })
         } else {
             Content(vm, d, barH, Modifier.fillMaxSize())
             Column(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { barH = with(density) { it.height.toDp() } }
             ) {
-                AppBar(vm, d, onArt = onHome)
+                AppBar(vm, d, onArt = onArt)
                 StatusStrip(vm, d)
             }
         }
@@ -176,6 +169,12 @@ private fun AccountPrompt(vm: AppViewModel) {
     MBtn(tr(R.string.gauth_sign_in), filled = false) { scope.launch { vm.signInWithGoogleAndSync(act) } }
 }
 
+private const val VOD_ROWS = "vod-rows"
+
+/** Movies and Series on TV open as rows under the title's artwork; a whole category, a search in the page or an empty list use the grid. */
+private fun vodRowsShown(vm: AppViewModel, d: Device) =
+    d.tv && (vm.tab == Tab.Movies || vm.tab == Tab.Series) && !vm.vodGrid && vm.query.isBlank() && vm.vodShelves.isNotEmpty()
+
 /** Space between the side menu and the category panel. */
 private val RAIL_PANEL_GAP = 16.dp
 
@@ -185,7 +184,7 @@ private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, i
     val searching = vm.query.isNotBlank() && (vm.tab == Tab.Home || vm.tab == Tab.Guide || vm.tab == Tab.Recordings)
     val edge = edgePad(d)
     val library = inset > 0.dp && vm.tab in MoreTabs          // the side menu has one entry for both
-    val key = if (searching) "search" else if (library) "library" else vm.tab.name
+    val key = if (searching) "search" else if (library) "library" else if (vodRowsShown(vm, d)) VOD_ROWS else vm.tab.name
     AnimatedContent(
         targetState = key,
         modifier = modifier,
@@ -200,7 +199,11 @@ private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, i
         Box(Modifier.fillMaxSize()) {
             if (k == Tab.Home.name) {
                 HomeTab(vm, d, inset)   // full-bleed: manages its own side padding
+            } else if (k == VOD_ROWS) {
+                TvVodPage(vm, d, inset)
             } else {
+                // A category opened from its row: Back returns to the rows.
+                BackHandler(enabled = d.tv && vm.vodGrid && vm.query.isBlank()) { vm.closeVodGrid() }
                 val browse = k == Tab.Live.name || k == Tab.Movies.name || k == Tab.Series.name
                 Box(Modifier.fillMaxSize().padding(start = inset + if (browse && inset > 0.dp) RAIL_PANEL_GAP else edge.start, end = edge.end, top = barH + 6.dp)) {
                     when (k) {
@@ -234,8 +237,9 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
         return
     }
 
-    SideEffect { vm.firstKey = shelves.firstOrNull()?.items?.firstOrNull()?.let { shelves.first().title + "|" + it.url + it.id } }
-    val focus = vm.homeFocus ?: shelves.first().items.first()
+    val page = vm.page(Tab.Home)
+    SideEffect { vm.firstKey = shelves.firstOrNull()?.items?.firstOrNull()?.let { shelves.first().id + "|" + it.url + it.id } }
+    val focus = page.title ?: shelves.first().items.first()
     LaunchedEffect(focus.url) { delay(280); vm.loadHomeInfo(focus) }
 
     // Poster auto-rotation. Touch: rotates whenever nobody has touched the screen for a while.
@@ -258,14 +262,14 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
             delay(1000)
             val now = System.currentTimeMillis()
             if (!AppState.foreground) continue
-            val held = vm.homeFocus
+            val held = page.title
             if (d.tv && held != null && held.url != lastAuto[0]) continue
             if (!HeroRotation.due(now, lastInput[0], lastRotate[0])) continue
             val cur = held ?: focus
             val nxt = HeroRotation.next(featured, featured.firstOrNull { it.url == cur.url }) ?: continue
             lastRotate[0] = now
             autoUrl[0] = nxt.url; lastAuto[0] = nxt.url
-            vm.homeFocus = nxt
+            page.title = nxt
             // Warm up the picture of the title after it, so the next switch does not show an empty frame.
             HeroRotation.next(featured, nxt)?.let { up -> launch { ArtStore.resolve(vm, up) } }
         }
@@ -276,12 +280,13 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
     if (d.tv) {
         // Feed the details that arrived for THIS title into the shared poster/backdrop store.
         LaunchedEffect(focus.url, vm.homeInfo) { vm.homeInfo?.takeIf { vm.homeInfoUrl == focus.url }?.let { ArtStore.put(focus, it.poster, it.backdrop) } }
-        val up = listOfNotNull(
-            vm.upcomingMovies.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_movies) to it },
-            vm.upcomingSeries.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_series) to it }
-        )
-        // One row at a time under the title; Up / Down swap the row (see OneRowHome).
-        TvHome(vm, d, focus, inset) { m -> OneRowHome(vm, d, shelves, contRows, up, vm.matches, m) }
+        // One row at a time under the title; Up / Down swap the row (see OneRowPage).
+        val rows = contRows.map { (title, list) -> PageRow.Continue(title, list) } +
+            listOfNotNull(vm.matches.takeIf { it.isNotEmpty() }?.let { PageRow.Today(it) }) +
+            shelves.map { PageRow.Titles(it) } +
+            listOf(tr(R.string.upcoming_movies) to vm.upcomingMovies, tr(R.string.upcoming_series) to vm.upcomingSeries)
+                .filter { it.second.isNotEmpty() }.map { (title, list) -> PageRow.Soon(title, list) }
+        TvHome(vm, d, focus, inset) { m -> OneRowPage(vm, d, rows, page, m) }
         return
     }
 
@@ -298,7 +303,7 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
             onDragEnd = {
                 if (kotlin.math.abs(total) > 60.dp.toPx()) {
                     // Finger moves left = next title (mirrored in RTL).
-                    heroStep(shelves, focus, next = (total < 0f) != rtl)?.let { vm.homeFocus = it }
+                    heroStep(shelves, focus, next = (total < 0f) != rtl)?.let { page.title = it }
                 }
             }
         )
@@ -348,7 +353,7 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
                         horizontalArrangement = Arrangement.spacedBy(d.gap),
                         contentPadding = PaddingValues(start = edge.start, end = edge.end, top = 4.dp, bottom = 4.dp)
                     ) {
-                        itemsIndexed(s.items) { i, c -> HomeCard(vm, d, s, c, i) }
+                        itemsIndexed(s.items) { i, c -> HomeCard(vm, d, page, s, c, i) }
                     }
                     WarmAhead(vm, rowState, s.items, landscape = !d.portrait, thumb = !d.tv)
                 }
@@ -357,121 +362,6 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
             val upS = vm.upcomingSeries
             if (upM.isNotEmpty()) item(key = "upcoming-movies") { UpcomingRow(vm, d, tr(R.string.upcoming_movies), upM, edge.start, edge.end) }
             if (upS.isNotEmpty()) item(key = "upcoming-series") { UpcomingRow(vm, d, tr(R.string.upcoming_series), upS, edge.start, edge.end) }
-        }
-    }
-}
-
-/**
- * TV home, one row at a time. The title area stays where it is; under it only ONE row is on screen,
- * nothing of the next one. Down / Up on the remote fade the row out and the next / previous one in
- * (continue watching, trending movies, trending series, ...). Up on the first row falls through to the poster and the
- * header as before; Down on the last row does nothing. The row you were on (and the card in it) is remembered when you
- * open a title and come back.
- */
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: List<Pair<String, List<ContinueItem>>>, up: List<Pair<String, List<UpcomingItem>>>, matches: List<Matches.Match>, modifier: Modifier) {
-    val edge = edgePad(d)
-    val hasMatches = matches.isNotEmpty()
-    val matchesIdx = cont.size
-    val lead = cont.size + (if (hasMatches) 1 else 0)     // continue (series, movies), then today's matches, then the shelves
-    val base = shelves.size + lead                        // the "coming soon" rows come after them
-    val count = base + up.size
-    if (count == 0) return
-    val lastKey = remember { HashMap<Int, String>() }
-    var shown by remember { mutableIntStateOf(vm.homeRow.coerceIn(0, count - 1)) }   // the row on screen (changes only while it is faded out)
-    // A row appeared or went away above the shelves (first movie started, last one finished): stay on the same shelf.
-    if (vm.homeLead != lead) {
-        val by = lead - vm.homeLead
-        if (vm.homeLead >= 0 && vm.homeRow > 0 && vm.homeRow >= vm.homeLead) {
-            vm.homeRow = (vm.homeRow + by).coerceIn(0, count - 1)
-            shown = vm.homeRow
-            lastKey.clear()
-        }
-        vm.homeLead = lead
-    }
-    val idx = vm.homeRow.coerceIn(0, count - 1)
-    fun shelfAt(i: Int): Shelf? = if (i < lead) null else shelves.getOrNull(i - lead)
-    fun firstKeyOf(i: Int): String? = shelfAt(i)?.let { sh -> sh.items.firstOrNull()?.let { sh.title + "|" + it.url + it.id } }
-
-    val rowFocus = remember { FocusRequester() }
-    val pendingFocus = remember { BooleanArray(1) }
-    val fade = remember { Animatable(1f) }
-
-    // Entry point for "go to the content" from the header / after returning from a title.
-    SideEffect { vm.firstKey = firstKeyOf(shown.coerceIn(0, count - 1)) ?: "home-row" }
-    DisposableEffect(Unit) {
-        vm.cardFocus["home-row"] = rowFocus
-        onDispose { if (vm.cardFocus["home-row"] === rowFocus) vm.cardFocus.remove("home-row") }
-    }
-
-    LaunchedEffect(idx) {
-        if (shown != idx) {
-            fade.animateTo(0f, tween(110))
-            shown = idx
-        }
-        if (pendingFocus[0]) {
-            pendingFocus[0] = false
-            // The new row is composed after the swap: take focus as soon as one of its cards exists.
-            for (attempt in 0 until 12) {
-                delay(35)
-                val fr = lastKey[idx]?.let { vm.cardFocus[it] } ?: firstKeyOf(idx)?.let { vm.cardFocus[it] } ?: rowFocus
-                if (runCatching { fr.requestFocus(); true }.getOrDefault(false)) break
-            }
-        }
-        fade.animateTo(1f, tween(140))
-    }
-
-    BoxWithConstraints(
-        modifier.focusRequester(rowFocus).focusGroup().onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            val held = e.nativeKeyEvent.repeatCount > 0     // holding the key does not race through all the rows
-            when (e.key) {
-                Key.DirectionDown -> { if (!held && idx < count - 1) { pendingFocus[0] = true; vm.homeRow = idx + 1 }; true }
-                Key.DirectionUp -> if (idx > 0) { if (!held) { pendingFocus[0] = true; vm.homeRow = idx - 1 }; true } else false
-                else -> false
-            }
-        }
-    ) {
-        // Card width from the height that is really left (row title + caption + padding ~ 101dp).
-        val cardW = ((maxHeight - 101.dp) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
-            val s = shown.coerceIn(0, count - 1)
-            val shelf = shelfAt(s)
-            if (s >= base) {
-                val (upTitle, upList) = up[s - base]
-                Column(Modifier.padding(top = 8.dp)) { UpcomingRow(vm, d, upTitle, upList, edge.start, edge.end, cardW) }
-            } else if (hasMatches && s == matchesIdx) {
-                Column(Modifier.padding(top = 8.dp)) { MatchesRow(vm, d, matches, edge.start, edge.end, cardW) }
-            } else if (shelf == null) {
-                val (contTitle, contList) = cont[s]
-                // key: each row keeps its own scroll position instead of inheriting the other one's.
-                key(contTitle) { ContinueRow(vm, d, contTitle, contList, edge.start, edge.end, Modifier.padding(top = 8.dp), cardW) { k ->
-                    lastKey[s] = k
-                    contList.firstOrNull { contKey(it) == k }?.let { vm.homeFocus = it.titleChannel() }
-                } }
-            } else {
-                Column(Modifier.padding(top = 8.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = edge.start, end = edge.end, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            shelf.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                        )
-                    }
-                    val rowState = vm.listState("row:" + shelf.title)
-                    LazyRow(
-                        state = rowState,
-                        horizontalArrangement = Arrangement.spacedBy(d.gap),
-                        contentPadding = PaddingValues(start = edge.start, end = edge.end, top = 4.dp, bottom = 4.dp)
-                    ) {
-                        itemsIndexed(shelf.items) { i, c -> HomeCard(vm, d, shelf, c, i, cardW) { k -> lastKey[s] = k } }
-                    }
-                    WarmAhead(vm, rowState, shelf.items, landscape = !d.portrait, thumb = !d.tv)
-                }
-            }
         }
     }
 }
@@ -581,22 +471,22 @@ private fun HomeHero(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun HomeCard(vm: AppViewModel, d: Device, s: Shelf, ch: Channel, index: Int, wideWidth: Dp? = null, onFocused: (String) -> Unit = {}) {
-    val key = s.title + "|" + ch.url + ch.id
+internal fun HomeCard(vm: AppViewModel, d: Device, page: PageRows, s: Shelf, ch: Channel, index: Int, wideWidth: Dp? = null, onFocused: (String) -> Unit = {}) {
+    val key = s.id + "|" + ch.url + ch.id
     Row(verticalAlignment = Alignment.Bottom) {
         val art = s.art[ch.url]
         PosterCard(
             vm, ch,
             modifier = Modifier.width(if (!d.portrait && kindOf(ch) != Kind.Live) (wideWidth ?: (d.shelfPoster * 2.6f)) else d.shelfPoster),
             focusKey = key,
-            onFocusExtra = { vm.homeFocus = ch; onFocused(key) },
+            onFocusExtra = { page.title = ch; onFocused(key) },
             tmdbArt = art,
             adaptive = true,
             rank = if (s.ranked) index + 1 else null,
             badge = s.badges[ch.url],
             badgeAccent = s.title == vm.tx(R.string.shelf_new_episodes),
             quiet = d.tv,
-            beside = { FocusRules.neighbours(index, s.items.size) { s.title + "|" + s.items[it].url + s.items[it].id } }
+            beside = { FocusRules.neighbours(index, s.items.size) { s.id + "|" + s.items[it].url + s.items[it].id } }
         )
     }
 }

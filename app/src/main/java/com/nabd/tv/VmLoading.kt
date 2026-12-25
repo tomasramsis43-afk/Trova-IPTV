@@ -157,12 +157,29 @@ fun AppViewModel.selectTab(t: Tab) {
     // A fresh start on the first card of the page (scroll + focus), unlike returning from a movie page.
     lastFocusKey = null; besideFocus = emptyList(); restoreFocus = false
     gridStates.keys.removeAll { it.startsWith(t.name + "|") || it == "search" }
+    vodGrid = false
+    if (t != Tab.Home) { page(t).reset(); listStates.keys.removeAll { it.startsWith("row:" + t.name + "|") } }
     if (t == Tab.Home) listStates.keys.removeAll { it == "home" || it.startsWith("row:") }
     focusContentTick++
     if (t == Tab.Movies && movies.isEmpty() && hasXtream) loadVod(t, false)
     if (t == Tab.Series && series.isEmpty() && hasXtream) loadVod(t, false)
     if (t == Tab.Guide && guideChannel == null) guideChannel = guideChannels.firstOrNull()
     if (t == Tab.Recordings) recCtl.refresh()
+}
+
+/** Movies / Series on TV: opens the whole category [g] as a grid, on its first title. */
+internal fun AppViewModel.openVodGrid(g: String) {
+    if (!vodGrid) gridFrom = lastFocusKey
+    group = g; vodGrid = true
+    lastFocusKey = null; besideFocus = emptyList()
+    focusContentTick++
+}
+
+/** Back from the grid to the rows, on the card it was opened from. */
+internal fun AppViewModel.closeVodGrid() {
+    vodGrid = false; group = GROUP_ALL
+    lastFocusKey = gridFrom; besideFocus = listOf("home-row")      // the row itself when that card is gone
+    focusContentTick++
 }
 
 fun AppViewModel.refresh() {
@@ -187,7 +204,7 @@ fun AppViewModel.refreshAccount() {
 }
 
 internal fun AppViewModel.resetVod(dropCache: Boolean = true) {
-    movies = emptyList(); series = emptyList(); tab = Tab.Home
+    movies = emptyList(); series = emptyList(); tab = Tab.Home; vodGrid = false; pages.values.forEach { it.reset() }
     if (dropCache) clearJob = viewModelScope.launch { repo.clearVod() }
 }
 

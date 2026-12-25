@@ -40,15 +40,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * TV home: the artwork of the title under the remote fills the whole screen, its facts and buttons sit on the start side,
- * and [row] (one row of cards) takes the rest. [inset] keeps the content clear of the side menu.
+ * TV home, movies and series: the artwork of the title under the remote fills the whole screen, its facts and buttons sit on the start side,
+ * and [row] (one row of cards) takes the rest. [inset] keeps the content clear of the side menu; [shift] moves it
+ * aside, in pixels, while something else is open at the start (read only while drawing).
  */
 @Composable
-internal fun TvHome(vm: AppViewModel, d: Device, c: Channel, inset: Dp, row: @Composable (Modifier) -> Unit) {
+internal fun TvHome(vm: AppViewModel, d: Device, c: Channel, inset: Dp, shift: () -> Float = { 0f }, row: @Composable (Modifier) -> Unit) {
     val edge = edgePad(d)
     Box(Modifier.fillMaxSize()) {
         TvBackdrop(vm, c)
-        Column(Modifier.fillMaxSize().padding(start = inset)) {
+        Column(Modifier.fillMaxSize().padding(start = inset).graphicsLayer { translationX = shift() }) {
             // Only the buttons take the focus here, so Up from the first row always lands on something visible.
             Box(Modifier.fillMaxWidth().height(d.oneRowHeroHeight).padding(start = edge.start, end = edge.end, bottom = 14.dp)) {
                 Column(Modifier.align(Alignment.BottomStart)) {

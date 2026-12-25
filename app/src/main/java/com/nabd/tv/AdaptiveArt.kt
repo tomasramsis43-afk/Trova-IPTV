@@ -16,9 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
@@ -183,9 +181,10 @@ fun AdaptiveArtImage(
                 alpha = alpha, modifier = Modifier.fillMaxSize()
             )
             else -> Box(Modifier.fillMaxSize().background(SurfHigh)) {
+                val soft = remember(req) { req.newBuilder().size(256, 256).transformations(SoftBlur).build() }
                 AsyncImage(
-                    model = req, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(28.dp).alpha(0.45f * alpha)
+                    model = soft, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().alpha(0.45f * alpha)
                 )
                 AsyncImage(
                     model = req, contentDescription = null, contentScale = ContentScale.Fit,

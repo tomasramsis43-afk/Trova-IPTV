@@ -25,6 +25,8 @@ const val GROUP_RECENT = "◷ شاهدت مؤخراً"
 const val GROUP_NEW = "🆕 المضاف حديثاً"
 const val GROUP_CONT = "▶ متابعة المشاهدة"
 private const val NEW_LIMIT = 300
+/** Titles in one category row; the card at its end opens them all. */
+private const val ROW_LIMIT = 40
 const val GROUP_CUSTOM = "◆ "
 
 class PinRequest(val title: String, val onOk: () -> Unit)
@@ -338,6 +340,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val newMovieShelf by derivedStateOf { movieList.filter { it.added > 0 }.sortedByDescending { it.added }.take(30).ifEmpty { movieList.take(30) } }
     private val newSeriesShelf by derivedStateOf { seriesList.filter { it.added > 0 }.sortedByDescending { it.added }.take(30).ifEmpty { seriesList.take(30) } }
 
+    /**
+     * Daily trending row. Source: TMDB's own charts when the TMDB key is set and enough of those titles exist in the library
+     * (wide TMDB artwork + TMDB rating); otherwise the provider's own data.
+     */
+    private fun trendingShelf(movie: Boolean): Shelf? {
+        val title = tx(if (movie) R.string.x_shelf_trending_movies else R.string.x_shelf_trending_series)
+        val entries = if (movie) tmdbCharts?.trendMovies else tmdbCharts?.trendSeries
+        if (entries != null) {
+            val (items, art) = TmdbCharts.pick(if (movie) movieTitleIdx else seriesTitleIdx, entries, 10, shelfFilter())
+            if (items.size >= 3) return Shelf(title, items, ranked = true, art = art)
+        }
+        return (if (movie) trendingMoviesFallback else trendingSeriesFallback).takeIf { it.isNotEmpty() }?.let { Shelf(title, it, ranked = true) }
+    }
+
+    /** The first titles of each provider category of the open tab: one pass over the library, so going through the rows costs nothing. */
+    private val categoryHeads: Map<String, List<Channel>> by derivedStateOf {
+        rev
+        HashMap<String, ArrayList<Channel>>().also { m ->
+            for (c in base) { val l = m.getOrPut(c.group) { ArrayList() }; if (l.size < ROW_LIMIT) l += c }
+        }
+    }
+
+    /** Rows of the Movies / Series page on TV: trending, recently watched, latest, favourites, then the provider's categories in their order. */
+    internal val vodShelves: List<Shelf> by derivedStateOf {
+        rev
+        shelfRev
+        val movie = tab == Tab.Movies
+        if ((!movie && tab != Tab.Series) || base.isEmpty()) return@derivedStateOf emptyList()
+        val scope = tab.name + "|"
+        val out = ArrayList<Shelf>()
+        trendingShelf(movie)?.let { out += it.copy(scope = scope) }
+        val (done, badges) = recentlyWatched()
+        val doneHere = done.filter { kindOf(it) == if (movie) Kind.Movie else Kind.Series }
+        if (doneHere.isNotEmpty()) out += Shelf(tx(R.string.x_shelf_recent), doneHere, badges = badges, scope = scope)
+        val names = groups
+        if (GROUP_NEW in names) out += Shelf(
+            tx(if (movie) R.string.shelf_new_movies else R.string.shelf_new_series), if (movie) newMovieShelf else newSeriesShelf, group = GROUP_NEW, scope = scope
+        )
+        val fav = base.filter { it.url in favs }.take(ROW_LIMIT)
+        if (fav.isNotEmpty()) out += Shelf(tx(R.string.x_shelf_fav), fav, group = GROUP_FAV, scope = scope)
+        for (g in names) categoryHeads[g]?.let { out += Shelf(groupLabel(g), it, group = g, total = groupCounts[g] ?: 0, scope = scope) }
+        out
+    }
+    /** Movies / Series on TV: a whole category is open as a grid instead of the rows (see [openVodGrid]). */
+    var vodGrid by mutableStateOf(false); internal set
+    /** Card the remote was on when the grid was opened. */
+    @JvmField internal var gridFrom: String? = null
+
     val shelves by derivedStateOf {
         rev
         shelfRev
@@ -345,19 +395,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // "Continue watching" is its own landscape row (see continueItems / ContinueUi.kt), no longer a poster shelf.
         // Favourites: only what the user actually starred (any kind), already filtered by parental rules.
         val favItems = favShelf
-        // Daily trending rows (movies + series) are ALWAYS shown. Source: TMDB's own charts when the TMDB key is set and enough of
-        // those titles exist in the library (wide TMDB artwork + TMDB rating); otherwise the provider's own data.
-        val ch = tmdbCharts
         val ok = shelfFilter()
-        fun row(
-            title: String, idx: Map<String, List<Pair<Channel, Int?>>>, entries: List<TmdbCharts.Entry>?,
-            fallback: () -> List<Channel>
-        ) {
-            val (items, art) = if (entries != null) TmdbCharts.pick(idx, entries, 10, ok) else (emptyList<Channel>() to emptyMap())
-            if (items.size >= 3) { out += Shelf(title, items, ranked = true, art = art); return }
-            val f = fallback()
-            if (f.isNotEmpty()) out += Shelf(title, f, ranked = true)
-        }
         // New episodes of the series the user follows (found by the background check): first row, newest first, badge = latest episode.
         val newEps = store.newEpisodeEntries()
         if (newEps.isNotEmpty()) {
@@ -371,8 +409,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 out += Shelf(tx(R.string.shelf_new_episodes), newItems, badges = newBadges)
             }
         }
-        row(tx(R.string.x_shelf_trending_movies), movieTitleIdx, ch?.trendMovies) { trendingMoviesFallback }
-        row(tx(R.string.x_shelf_trending_series), seriesTitleIdx, ch?.trendSeries) { trendingSeriesFallback }
+        trendingShelf(movie = true)?.let { out += it }
+        trendingShelf(movie = false)?.let { out += it }
         val newMovies = newMovieShelf
         if (newMovies.isNotEmpty()) out += Shelf(tx(R.string.shelf_new_movies), newMovies)
         val newSeries = newSeriesShelf
@@ -413,12 +451,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val upcomingMovies by derivedStateOf { upcomingRow(true) }
     val upcomingSeries by derivedStateOf { upcomingRow(false) }
 
-    /** Item currently focused on Home; drives the big preview on TV/tablet. */
-    var homeFocus by mutableStateOf<Channel?>(null)
-    /** TV home shows one row at a time: index of the visible row (continue-watching first, then the shelves). Survives opening a title. */
-    var homeRow by mutableIntStateOf(0)
-    /** How many rows stood above the shelves when [homeRow] was set; -1 before the home was shown. */
-    @JvmField internal var homeLead = -1
+    /** Where the viewer is on Home, Movies and Series: the row on screen and the title under the remote. Survives opening a title. */
+    internal val pages = HashMap<Tab, PageRows>()
+    internal fun page(t: Tab): PageRows = pages.getOrPut(t) { PageRows() }
     var homeInfo by mutableStateOf<VodInfo?>(null); internal set
     var homeInfoUrl: String? = null; internal set
 
