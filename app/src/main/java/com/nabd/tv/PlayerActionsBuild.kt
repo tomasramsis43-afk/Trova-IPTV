@@ -215,7 +215,7 @@ internal fun PlayerCore.buildActions(subPicker: ActivityResultLauncher<Array<Str
             },
             recreatePlayer = recreate,
             retry = {
-                retries = 0; altUsed = false
+                retries = 0; altUsed = false; renewedFor = ""
                 ui.error = null; ui.errorDetail = ""; ui.status = STATUS_LOADING
                 player.prepare(); player.playWhenReady = true
                 ui.ping++

@@ -26,7 +26,7 @@ Builds from before 10 December 2026 uploaded providers without this encryption. 
 | Google (Firebase Authentication, Cloud Firestore) | Only if you sign in with Google | Sign-in: your Google account details. Sync: your providers and viewing data, encrypted (see above) |
 | Trakt | Only if you connect it | Your Trakt account activity, through Trakt's own sign-in |
 | OpenSubtitles | Only if you enter your key and account | Your key, account and the title being searched |
-| The developer's update service (nabdtv-update-server.onrender.com, hosted on Render), which forwards to GitHub Releases | Update checks and downloads (automatic checks can be turned off in Settings) | A normal HTTPS request; your IP address is visible to the service and its host. No identifier or device data is sent |
+| GitHub Releases (api.github.com, github.com); if GitHub does not answer, the developer's update service (nabdtv-update-server.onrender.com, hosted on Render), which forwards to GitHub Releases | Update checks and downloads (automatic checks can be turned off in Settings) | A normal HTTPS request; your IP address is visible to the service and its host. No identifier or device data is sent |
 | Developer's device counter (Cloudflare Worker) | **Disabled in this build**: the counter URL is blank, so the app sends no counter requests. If a counter endpoint is configured in a future build, the setting controls whether the app sends the install/weekly hit. | No counter data is sent by this build. |
 | Sentry | Only if **you** enter a Sentry address in Settings | A crash log with credentials removed |
 

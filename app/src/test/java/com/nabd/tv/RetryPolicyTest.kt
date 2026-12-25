@@ -26,6 +26,22 @@ class RetryPolicyTest {
         for (code in listOf(null, 408, 429, 500, 503)) assertTrue(RetryPolicy.retryable(false, false, code))
     }
 
+    private fun renew(code: Int?, cause: PlaybackErrors.Cause = PlaybackErrors.Cause.Unknown, live: Boolean = false, provider: Boolean = true, done: Boolean = false) =
+        RetryPolicy.shouldRenewLogin(live, provider, done, code, cause)
+
+    @Test fun aRefusedMovieRenewsTheLoginOnce() {
+        for (code in listOf(401, 403, 404, 456, 458)) assertTrue(renew(code))
+        assertTrue(renew(null, PlaybackErrors.Cause.Format))          // an error page instead of video
+        assertFalse(renew(403, done = true))
+        assertFalse(renew(403, live = true))
+        assertFalse(renew(403, provider = false))
+    }
+
+    @Test fun busyServerNetworkAndDecoderErrorsDoNotRenewTheLogin() {
+        for (code in listOf(408, 429, 500, 503)) assertFalse(renew(code))
+        for (cause in listOf(PlaybackErrors.Cause.Network, PlaybackErrors.Cause.Decoder)) assertFalse(renew(null, cause))
+    }
+
     @Test fun aStalledLiveChannelIsNotRetriedButAStalledMovieIs() {
         assertFalse(RetryPolicy.retryable(live = true, stalled = true, code = null))
         assertTrue(RetryPolicy.retryable(live = false, stalled = true, code = null))
