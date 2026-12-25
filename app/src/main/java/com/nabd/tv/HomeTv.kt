@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -86,10 +87,10 @@ private fun TvHomeActions(vm: AppViewModel, c: Channel) {
 /**
  * Full-screen artwork with the washes that keep the text side and the lower rows readable. The picture follows the title
  * only once the remote rests on it and its artwork is known, so walking along a row does not load a full-screen image per
- * card or flash an empty frame between two pictures.
+ * card or flash an empty frame between two pictures. [wash] is how strong the washes are: 0 shows the bare picture.
  */
 @Composable
-internal fun TvBackdrop(vm: AppViewModel, c: Channel) {
+internal fun TvBackdrop(vm: AppViewModel, c: Channel, wash: () -> Float = { 1f }) {
     var shown by remember { mutableStateOf(c) }
     LaunchedEffect(c.url) {
         if (shown.url == c.url) return@LaunchedEffect
@@ -110,15 +111,15 @@ internal fun TvBackdrop(vm: AppViewModel, c: Channel) {
             model = shown.logo, contentDescription = null, contentScale = ContentScale.Fit, alignment = Alignment.Center,
             modifier = Modifier.fillMaxSize().padding(start = 320.dp, top = 40.dp, end = 40.dp, bottom = 260.dp).alpha(0.5f)
         ) else AdaptiveArtImage(vm, shown, landscape = true, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(*stops.toTypedArray())))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.38f to bg.copy(alpha = 0f), 0.66f to bg.copy(alpha = 0.9f), 0.86f to bg)))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = wash() }.background(Brush.horizontalGradient(*stops.toTypedArray())))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = wash() }.background(Brush.verticalGradient(0.38f to bg.copy(alpha = 0f), 0.66f to bg.copy(alpha = 0.9f), 0.86f to bg)))
     }
 }
 
 /** Name (logo when there is one), facts in one quiet line and the start of the story. Shared by the home and the title page. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLines: Int, story: @Composable (String) -> Unit = { TvStory(it, plotLines) }) {
+internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLines: Int) {
     val kind = kindOf(c)
     Column(Modifier.widthIn(max = 480.dp)) {
         TitleLogo(c.name, kind, null, height = 64.dp) {
@@ -139,7 +140,7 @@ internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLine
             facts.forEach { Text(it, fontSize = 15.sp, lineHeight = 21.sp, color = TextSecondary, maxLines = 1) }
         }
         val plot = info?.plot?.trim().orEmpty()
-        if (plot.isNotEmpty()) { Spacer(Modifier.height(8.dp)); story(plot) }
+        if (plot.isNotEmpty()) { Spacer(Modifier.height(8.dp)); TvStory(plot, plotLines) }
     }
 }
 
