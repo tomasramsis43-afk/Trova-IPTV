@@ -18,7 +18,7 @@ internal fun AppViewModel.reloadProfileState() {
     profile = store.currentProfile; profileList = store.profiles()
     favs = store.favorites; liked = store.liked; disliked = store.disliked; history = store.history()
     tab = runCatching { Tab.valueOf(store.startSection) }.getOrDefault(Tab.Home)
-    group = GROUP_ALL; query = ""
+    group = GROUP_ALL; query = ""; vodGrid = false; pages.values.forEach { it.reset() }
     parental.lock(); bump(); refreshRecs()
     syncWatchNext()      // the home screen shows this profile's titles only
 }

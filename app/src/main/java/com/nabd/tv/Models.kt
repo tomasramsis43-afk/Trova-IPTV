@@ -122,5 +122,15 @@ data class ContinueItem(
     val season: Int, val num: Int, val group: String, val last: Long, val poster: String?
 )
 
-/** [badges] = small text drawn on a card, by item url (e.g. which seasons of a series are finished). */
-data class Shelf(val title: String, val items: List<Channel>, val ranked: Boolean = false, val art: Map<String, TmdbArt> = emptyMap(), val badges: Map<String, String> = emptyMap())
+/**
+ * [badges] = small text drawn on a card, by item url (e.g. which seasons of a series are finished). On the Movies and Series
+ * pages of the TV, [group] is the category the row shows the first titles of, [total] how many it has (0 = not counted) and
+ * [scope] the page.
+ */
+data class Shelf(
+    val title: String, val items: List<Channel>, val ranked: Boolean = false, val art: Map<String, TmdbArt> = emptyMap(),
+    val badges: Map<String, String> = emptyMap(), val group: String? = null, val total: Int = 0, val scope: String = ""
+) {
+    /** Tells rows apart; two categories can have the same title once their names are cleaned. */
+    val id: String get() = scope + (group ?: title)
+}

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -54,34 +57,42 @@ private fun plainLabel(vm: AppViewModel, g: String) =
 /**
  * Categories of Live, Movies and Series on wide screens: one glass panel in the style of the side menu. The app's own
  * categories are icons on top, with a line under them that names the one the remote is on (else the open category and its
- * [shown] titles); the provider's categories are rounded rows with their number of titles.
+ * [shown] titles); the provider's categories are rounded rows with their number of titles. [current] is the open category
+ * and [title] its name; [entry] is attached to it, for a panel that opens under the remote.
  */
 @Composable
-internal fun GroupPanel(vm: AppViewModel, d: Device, shown: Int, modifier: Modifier = Modifier) {
+internal fun GroupPanel(
+    vm: AppViewModel, d: Device, shown: Int, modifier: Modifier = Modifier, current: String = vm.group,
+    title: String = plainLabel(vm, current), entry: FocusRequester? = null, onPick: (String) -> Unit = { vm.group = it }
+) {
     val (shortcuts, rows) = vm.groups.partition { shortcutIcon(it) != null }
     var under by remember(vm.tab) { mutableStateOf<String?>(null) }     // shortcut under the remote
+    val list = vm.listState("groups:" + vm.tab.name)
+    val start = if (current in vm.groups) current else shortcuts.firstOrNull()
+    fun entryFor(g: String): Modifier = if (entry != null && g == start) Modifier.focusRequester(entry) else Modifier
+    LaunchedEffect(entry) { if (entry != null) rows.indexOf(current).takeIf { it >= 0 }?.let { list.scrollToItem((it - 2).coerceAtLeast(0)) } }
     Column(modifier.glassCapsule(RoundedCornerShape(28.dp)).padding(horizontal = 8.dp)) {
         Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(if (Ui.dark) Bg.copy(alpha = 0.35f) else SurfHigh).padding(5.dp),
             horizontalArrangement = Arrangement.SpaceAround
         ) {
             shortcuts.forEach { g ->
-                ShortcutItem(shortcutIcon(g) ?: Ic.Grid, plainLabel(vm, g), vm.group == g, { on -> if (on) under = g else if (under == g) under = null }) { vm.group = g }
+                ShortcutItem(shortcutIcon(g) ?: Ic.Grid, plainLabel(vm, g), current == g, entryFor(g), { on -> if (on) under = g else if (under == g) under = null }) { onPick(g) }
             }
         }
-        val named = under ?: vm.group
+        val named = under ?: current
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                plainLabel(vm, named), Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (named == vm.group) Accent else Ink
+                if (named == current) title else plainLabel(vm, named), Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (named == current) Accent else Ink
             )
-            if (named == vm.group) Text("$shown", fontSize = 12.sp, color = TextSecondary)
+            if (named == current && shown > 0) Text("$shown", fontSize = 12.sp, color = TextSecondary)
         }
         LazyColumn(
-            Modifier.weight(1f).clip(RoundedCornerShape(20.dp)), state = vm.listState("groups:" + vm.tab.name),
+            Modifier.weight(1f).clip(RoundedCornerShape(20.dp)), state = list,
             verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 10.dp)
         ) {
-            items(rows, key = { it }) { g -> GroupRow(vm, g, d) }
+            items(rows, key = { it }) { g -> GroupRow(vm, g, d, current == g, entryFor(g)) { onPick(g) } }
             if (vm.tab == Tab.Live) item(key = "multi-view") {
                 Spacer(Modifier.height(10.dp))
                 MBtn(tr(R.string.multi_view_btn, vm.multi.size), filled = false, modifier = Modifier.fillMaxWidth()) { vm.openMulti() }
@@ -91,10 +102,10 @@ internal fun GroupPanel(vm: AppViewModel, d: Device, shown: Int, modifier: Modif
 }
 
 @Composable
-private fun ShortcutItem(ic: Ic, label: String, selected: Boolean, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
+private fun ShortcutItem(ic: Ic, label: String, selected: Boolean, modifier: Modifier, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier.size(38.dp)
+        modifier.size(38.dp)
             .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
             .pill(CircleShape, focused, selected, label, onClick),
         contentAlignment = Alignment.Center
@@ -102,15 +113,14 @@ private fun ShortcutItem(ic: Ic, label: String, selected: Boolean, onFocus: (Boo
 }
 
 @Composable
-private fun GroupRow(vm: AppViewModel, g: String, d: Device) {
+private fun GroupRow(vm: AppViewModel, g: String, d: Device, sel: Boolean, modifier: Modifier, onPick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val sel = vm.group == g
     val label = vm.groupLabel(g)
     Row(
-        Modifier.fillMaxWidth().height(if (d.tv) 40.dp else 46.dp)
+        modifier.fillMaxWidth().height(if (d.tv) 40.dp else 46.dp)
             .onFocusChanged { focused = it.isFocused }
             .remoteLongPress { vm.groupMenu(g) }
-            .pill(RoundedCornerShape(50), focused, sel, null, { vm.group = g }, { vm.groupMenu(g) })
+            .pill(RoundedCornerShape(50), focused, sel, null, onPick, { vm.groupMenu(g) })
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
