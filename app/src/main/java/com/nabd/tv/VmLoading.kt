@@ -29,23 +29,47 @@ internal fun AppViewModel.recordMsg(scheduled: Boolean, clash: Boolean): String 
     else -> tx(R.string.x_rec_ok)
 }
 
+private const val REFRESH_RETRY_MS = 15 * 60_000L
+
 /**
- * Stale-while-revalidate: the cached lists are on screen at once. If they are older than 12 h, refresh quietly in the
- * background (after startup has settled) and swap the new data in; offline or on a server error the cache simply stays.
+ * Stale-while-revalidate: the cached lists are on screen at once. Whenever they are older than the chosen number of hours they
+ * are refreshed quietly and swapped in; offline or on a server error the cache simply stays and it is tried again later.
+ * It waits while something is playing (many accounts allow one connection) and while the app is not on screen.
  */
-internal fun AppViewModel.refreshInBackgroundIfStale() {
-    if (!store.autoRefresh || (repo.playlistUrl.isBlank() && !hasXtream)) return
+internal fun AppViewModel.keepListsFresh() {
     viewModelScope.launch {
-        kotlinx.coroutines.delay(90_000L)
-        if (System.currentTimeMillis() - store.lastSyncAt < 12 * 3_600_000L) return@launch
-        try {
-            val fresh = repo.load(true)
-            if (fresh.isNotEmpty()) all = fresh
-            if (hasXtream) { fetchVod(Tab.Movies, true, silent = true); fetchVod(Tab.Series, true, silent = true) }
-            store.lastSyncAt = System.currentTimeMillis()
-            bump()
-        } catch (e: Exception) { Diag.note("background refresh", e) }
+        kotlinx.coroutines.delay(90_000L)      // let the start settle first
+        var triedAt = 0L
+        while (true) {
+            val hours = store.refreshHours
+            val now = System.currentTimeMillis()
+            // abs: a box that starts with a wrong clock and corrects it later must not wait for years.
+            val due = hours > 0 && kotlin.math.abs(now - store.lastSyncAt) >= hours * 3_600_000L && kotlin.math.abs(now - triedAt) >= REFRESH_RETRY_MS
+            if (due && AppState.foreground && screen == Screen.Main && !loading && (repo.playlistUrl.isNotBlank() || hasXtream)) {
+                triedAt = now
+                refreshQuietly()
+            }
+            kotlinx.coroutines.delay(60_000L)
+        }
     }
+}
+
+private suspend fun AppViewModel.refreshQuietly() {
+    val source = currentSourceId()
+    try {
+        val fresh = repo.load(true)
+        if (currentSourceId() != source) return    // another provider was chosen meanwhile
+        if (fresh.isNotEmpty()) all = fresh
+        if (hasXtream) { fetchVod(Tab.Movies, true, silent = true); fetchVod(Tab.Series, true, silent = true) }
+        store.lastSyncAt = System.currentTimeMillis()
+        epg = repo.loadEpg(all, true)
+        Recorder.syncAuto(ctx, store, all, epg)
+        recCtl.refresh()
+        syncHomeChannel()
+        bump()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) { Diag.note("background refresh", e) }
 }
 
 fun AppViewModel.load(force: Boolean) {
@@ -214,7 +238,11 @@ fun AppViewModel.openSetup() { back = Screen.Main; screen = Screen.Setup }
 
 fun AppViewModel.closeSetup() { if (all.isNotEmpty()) screen = Screen.Main }
 
-fun AppViewModel.openSettings() { if (profile.kids) requirePin(tx(R.string.pin_enter)) { screen = Screen.Settings } else screen = Screen.Settings }
+/** [page] = the area to open on; null = the start of the settings. */
+fun AppViewModel.openSettings(page: SettingsPage? = null) {
+    val open = { settingsStart = page; screen = Screen.Settings }
+    if (profile.kids) requirePin(tx(R.string.pin_enter)) { open() } else open()
+}
 
 fun AppViewModel.closeSettings() { restoreFocus = true; screen = Screen.Main; bump() }
 
