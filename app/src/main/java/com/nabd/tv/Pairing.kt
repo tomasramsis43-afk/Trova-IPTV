@@ -44,7 +44,7 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
     }
 
     /** Full address for the QR, including the fragment key. The fragment is not a secret on the TV screen; it must not be sent on the wire. */
-    var url: String? = null; private set
+    @Volatile var url: String? = null; private set
 
     private fun newToken(): String = ByteArray(24).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
@@ -210,7 +210,8 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
                 if (pinned != null && pinned != remote) {
                     reject("403 Forbidden", "Forbidden"); return
                 }
-                if (pinned == null) clientIp = remote
+                // The time to type starts when the phone opens the page, however long the code was already on the TV.
+                if (pinned == null) { clientIp = remote; expiresAt = System.currentTimeMillis() + PAIRING_TTL_MS }
                 send("200 OK", form())
             }
             else -> reject("405 Method Not Allowed", "Method not allowed")
@@ -219,9 +220,9 @@ class PairingServer(private val onReceived: (Map<String, String>) -> Unit) {
 
     private fun page(title: String, body: String) = """<!doctype html><html dir="${if (Lang.rtl) "rtl" else "ltr"}" lang="${Lang.code}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Trova</title>
-<style>body{font-family:system-ui,sans-serif;background:#07090d;color:#fff;margin:0;padding:24px}
-h1{color:#00e5a0}input,select{width:100%;box-sizing:border-box;padding:14px;margin:6px 0 14px;border-radius:10px;border:1px solid #333;background:#121821;color:#fff;font-size:16px}
-button{width:100%;padding:15px;border:0;border-radius:10px;background:#00e5a0;color:#000;font-size:17px;font-weight:700}
+<style>body{font-family:system-ui,sans-serif;background:#06121f;color:#fff;margin:0;padding:24px}
+h1{color:#eaf7ff}input,select{width:100%;box-sizing:border-box;padding:14px;margin:6px 0 14px;border-radius:10px;border:1px solid #2a3b4d;background:#13212f;color:#fff;font-size:16px}
+button{width:100%;padding:15px;border:0;border-radius:10px;background:#eaf7ff;color:#06121f;font-size:17px;font-weight:700}
 #m{color:#f5c16c;min-height:1.2em}</style></head>
 <body><h1>$title</h1>$body</body></html>"""
 

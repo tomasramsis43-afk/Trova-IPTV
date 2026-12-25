@@ -81,7 +81,6 @@
     <string name="download_failed">Download failed: %1$s</string>
     <string name="pair_received">Data received from the phone</string>
     <string name="pair_incomplete">The data sent is incomplete</string>
-    <string name="pair_failed">Could not start setup: make sure the device is on Wi-Fi</string>
     <string name="pin_switch">Enter the PIN to switch</string>
     <string name="pin_throttled">Too many wrong attempts. Try again in %1$d seconds</string>
     <string name="pin_clear">Enter the PIN to remove it</string>
@@ -116,7 +115,6 @@
     <string name="a_f2dde4fd">Show</string>
     <string name="a_c56dfeff">Enter the M3U link</string>
     <string name="a_ec479973">Enter the server, username and password</string>
-    <string name="a_322b1c4a">Scan the code with your phone</string>
     <string name="a_f3b7cf9e">Change subscription account</string>
     <string name="a_99cf2726">Sign in to start watching</string>
     <string name="a_e304a24a">M3U link</string>
@@ -126,7 +124,6 @@
     <string name="a_04218da9">Signing in...</string>
     <string name="a_553a5561">Load playlist</string>
     <string name="a_c9cbc8b2">Sign in</string>
-    <string name="a_381f2be4">Enter details from your phone (QR)</string>
     <string name="a_5a679758">Checking...</string>
     <string name="a_44f50601">Check connection and channels</string>
     <string name="a_1122e8b1">No subtitles found in the file</string>
@@ -706,4 +703,8 @@
     <string name="set_data">Data and updates</string>
     <string name="set_data_sub">Backup, history and notifications</string>
     <string name="set_lists">Channels, movies and series</string>
+    <string name="setup_phone_title">Sign in with your phone</string>
+    <string name="setup_phone_body">Scan the code with your phone camera and type your details there.</string>
+    <string name="setup_same_wifi">The phone and the TV must be on the same Wi-Fi.</string>
+    <string name="setup_no_network">Connect the TV to your Wi-Fi to show the code.</string>
 </resources>

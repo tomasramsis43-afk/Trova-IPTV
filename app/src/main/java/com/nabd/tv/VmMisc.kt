@@ -75,7 +75,11 @@ fun AppViewModel.installUpdate(auto: Boolean = false) {
     }
 }
 
+/** False once the code on screen expired, was used, or never started. */
+val AppViewModel.pairingAlive: Boolean get() = pairing?.url != null
+
 fun AppViewModel.startPairing() {
+    stopPairing()
     val srv = PairingServer { f ->
         viewModelScope.launch {
             val ok = when (f["t"]) {
@@ -91,7 +95,7 @@ fun AppViewModel.startPairing() {
         }
     }
     val u = srv.start()
-    if (u == null) { say(tx(R.string.pair_failed)); return }
+    if (u == null) return   // no local network yet: the sign-in page says so and tries again
     pairing = srv; pairingUrl = u
 }
 

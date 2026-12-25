@@ -81,7 +81,6 @@
     <string name="download_failed">فشل التنزيل: %1$s</string>
     <string name="pair_received">وصلت البيانات من الموبايل</string>
     <string name="pair_incomplete">البيانات المرسلة ناقصة</string>
-    <string name="pair_failed">تعذّر بدء الإعداد: تأكد أن الجهاز على شبكة Wi-Fi</string>
     <string name="pin_switch">أدخل الرمز للتبديل</string>
     <string name="pin_throttled">محاولات كثيرة خاطئة. حاول بعد %1$d ثانية</string>
     <string name="pin_clear">أدخل الرمز لإلغائه</string>
@@ -116,7 +115,6 @@
     <string name="a_f2dde4fd">إظهار</string>
     <string name="a_c56dfeff">اكتب رابط M3U</string>
     <string name="a_ec479973">اكتب السيرفر واليوزر والباسورد</string>
-    <string name="a_322b1c4a">امسح الكود بالموبايل</string>
     <string name="a_f3b7cf9e">تغيير حساب الاشتراك</string>
     <string name="a_99cf2726">سجّل دخولك لبدء المشاهدة</string>
     <string name="a_e304a24a">رابط M3U</string>
@@ -126,7 +124,6 @@
     <string name="a_04218da9">جارٍ الدخول...</string>
     <string name="a_553a5561">تحميل القائمة</string>
     <string name="a_c9cbc8b2">دخول</string>
-    <string name="a_381f2be4">إدخال البيانات من الموبايل (QR)</string>
     <string name="a_5a679758">جارٍ الفحص...</string>
     <string name="a_44f50601">فحص الاتصال والقنوات</string>
     <string name="a_1122e8b1">لم يتم العثور على ترجمة في الملف</string>
@@ -706,4 +703,8 @@
     <string name="set_data">البيانات والتحديثات</string>
     <string name="set_data_sub">النسخة الاحتياطية والسجل والإشعارات</string>
     <string name="set_lists">القنوات والأفلام والمسلسلات</string>
+    <string name="setup_phone_title">ادخل بالموبايل</string>
+    <string name="setup_phone_body">صوّر الكود بكاميرا الموبايل واكتب بياناتك من هناك.</string>
+    <string name="setup_same_wifi">لازم الموبايل والتليفزيون يكونوا على نفس الواي فاي.</string>
+    <string name="setup_no_network">وصّل التليفزيون بالواي فاي عشان الكود يظهر.</string>
 </resources>
