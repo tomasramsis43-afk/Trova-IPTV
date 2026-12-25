@@ -31,7 +31,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -161,7 +160,7 @@ fun KeepScreenOn() {
 }
 
 /**
- * Glass tile: translucent fill, white edge, clear accent ring + smooth zoom on focus.
+ * Flat tile: quiet fill, clear accent ring + smooth zoom on focus.
  * Works with touch, D-pad and long-press. [onFocused] / [focusRequester] let screens remember and restore the focused item.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -174,6 +173,7 @@ fun Focusable(
     zoom: Float = 1.05f,
     shape: Shape = RoundedCornerShape(Radius.small),
     onFocused: (() -> Unit)? = null,
+    onBlurred: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -183,8 +183,7 @@ fun Focusable(
         modifier
             .scale(sc)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused?.invoke() }
-            .then(if (focused) Modifier.softShadow(shape, 14.dp) else Modifier)
+            .onFocusChanged { val was = focused; focused = it.isFocused; if (it.isFocused) onFocused?.invoke() else if (was) onBlurred?.invoke() }
             .glass(shape, focused = focused, selected = selected)
             .remoteLongPress(onLongClick)
             // Screen readers (TalkBack) announce it as a button and say whether it is the selected tab / item.
@@ -219,21 +218,21 @@ fun rememberCardFocus(vm: AppViewModel, key: String): FocusRequester {
     val fr = remember { FocusRequester() }
     DisposableEffect(key) {
         vm.cardFocus[key] = fr
-        onDispose { if (vm.cardFocus[key] === fr) vm.cardFocus.remove(key) }
+        onDispose { if (vm.cardFocus[key] === fr) vm.cardFocus.remove(key); vm.cardGone(key) }
     }
     return fr
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun LiveCard(vm: AppViewModel, ch: Channel, modifier: Modifier = Modifier) {
+fun LiveCard(vm: AppViewModel, ch: Channel, modifier: Modifier = Modifier, beside: () -> List<String> = { emptyList() }) {
     val d = LocalDevice.current
     val locked = vm.parental.needsPin(ch)
     val key = ch.url + ch.id
     val fr = rememberCardFocus(vm, key)
     Focusable(
         onClick = { vm.open(ch) }, onLongClick = { vm.channelMenu(ch) },
-        onFocused = { vm.lastFocusKey = key }, focusRequester = fr,
+        onFocused = { vm.cardFocused(key, beside()) }, onBlurred = { vm.cardLeft(key) }, focusRequester = fr,
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = ch.name }, zoom = 1.04f,
         shape = RoundedCornerShape(Radius.poster)
     ) {
@@ -287,30 +286,34 @@ fun PosterCard(
     adaptive: Boolean = false,  // true = card follows the screen orientation: portrait poster (2:3) / landscape backdrop (16:9)
     rank: Int? = null,          // trending position: drawn inside the card, bottom-left
     badge: String? = null,      // small text chip, bottom-left (e.g. "Season 1, 2" on a finished series)
-    badgeAccent: Boolean = false  // accent-coloured chip (e.g. a new episode)
+    badgeAccent: Boolean = false, // accent-coloured chip (e.g. a new episode)
+    quiet: Boolean = false,       // TV home rows: clean picture; the name and rating show under the focused card only
+    beside: () -> List<String> = { emptyList() }   // focus keys of the neighbouring cards
 ) {
     val progress = vm.historyByUrl[ch.url]?.progress ?: 0f
     val locked = vm.parental.needsPin(ch)
     LaunchedEffect(ch.url) { if (vm.store.tmdbKey.isNotBlank()) TmdbRatings.resolve(ch) }
     val fr = rememberCardFocus(vm, focusKey)
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) 1.045f else 1f, tween(150), label = "posterZoom")
+    val sc by animateFloatAsState(if (focused) (if (quiet) 1.08f else 1.045f) else 1f, tween(150), label = "posterZoom")
     val shape = RoundedCornerShape(Radius.poster)
     val d = LocalDevice.current
     val wide = adaptive && !d.portrait && kindOf(ch) != Kind.Live
     if (adaptive) LaunchedEffect(ch.url, tmdbArt?.image) { tmdbArt?.let { ArtStore.put(ch, backdrop = it.image) } }
 
+    val tmdbOn = vm.store.tmdbKey.isNotBlank()
+    // TMDB is the only source of the number when a key is set; the provider's own value is used only when there is no key at all.
+    val rating = if (tmdbArt != null && (wide || !adaptive)) tmdbArt.rating else if (tmdbOn) TmdbRatings.get(ch.url) else ratingBadge(ch)
     Column(modifier.fillMaxWidth().semantics { contentDescription = ch.name }) {   // screen readers still announce a hidden title
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (wide || (!adaptive && tmdbArt != null)) 16f / 9f else 2f / 3f)
                 .scale(sc)
-                .then(if (focused) Modifier.softShadow(shape, 18.dp) else Modifier)
                 .focusRequester(fr)
                 .onFocusChanged {
                     focused = it.isFocused
-                    if (it.isFocused) { vm.lastFocusKey = focusKey; onFocusExtra?.invoke() }
+                    if (it.isFocused) { vm.cardFocused(focusKey, beside()); onFocusExtra?.invoke() } else vm.cardLeft(focusKey)
                 }
                 .clip(shape)
                 .background(SurfHigh)
@@ -332,9 +335,7 @@ fun PosterCard(
                 )
             }
             // Clean artwork: no title wordmark and no dark wash anywhere over the picture.
-            val tmdbOn = vm.store.tmdbKey.isNotBlank()
-            // TMDB is the only source of the number when a key is set; the provider's own value is used only when there is no key at all.
-            (if (tmdbArt != null && (wide || !adaptive)) tmdbArt.rating else if (tmdbOn) TmdbRatings.get(ch.url) else ratingBadge(ch))?.let { r -> RatingPill(r, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
+            if (!quiet) rating?.let { r -> RatingPill(r, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
             Row(
                 Modifier.align(Alignment.TopStart).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically
@@ -347,8 +348,8 @@ fun PosterCard(
             }
             badge?.let { MetaChip(it, fg = if (badgeAccent) Color(0xFF101522) else Color(0xFFE7E9F2), bg = if (badgeAccent) Accent else Color(0x26FFFFFF), modifier = Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = 6.dp, bottom = if (progress > 0.02f) 9.dp else 6.dp)) }
             if (progress > 0.02f) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x66000000))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Accent))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
                 }
             }
             if (rank != null) {
@@ -368,10 +369,12 @@ fun PosterCard(
                     }
                 }
             }
-            if (focused) Box(Modifier.matchParentSize().border(2.dp, Accent, shape))
+            if (focused) Box(Modifier.matchParentSize().border(FocusRing, Accent, shape))
         }
         // Option "hide names under posters": movies and series only; live channels always keep their name.
-        if (!(vm.hidePosterTitles && kindOf(ch) != Kind.Live)) Text(
+        val hideName = vm.hidePosterTitles && kindOf(ch) != Kind.Live
+        if (quiet) CardCaption(ch.name, listOfNotNull(rating?.let { "★ $it" }, ch.group.takeIf { it.isNotBlank() }).joinToString("  ·  "), focused && !hideName)
+        else if (!hideName) Text(
             ch.name,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
             fontSize = if (d.tv) 13.sp else 12.sp, lineHeight = if (d.tv) 16.sp else 15.sp,
@@ -379,6 +382,18 @@ fun PosterCard(
             color = Ink,
             modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 2.dp).heightIn(min = if (d.tv) 34.dp else 30.dp)
         )
+    }
+}
+
+/** Two lines under a card in the TV home rows. The space is always kept, so nothing moves when the remote walks along the row. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun CardCaption(title: String, sub: String, visible: Boolean) {
+    Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 12.dp).height(42.dp)) {
+        if (visible) {
+            Text(title, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotBlank()) Text(sub, fontSize = 13.sp, lineHeight = 19.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -415,12 +430,11 @@ fun MetaChip(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun GlassDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(20.dp)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.ignoreHeldOk().softShadow(shape, 24.dp).clip(shape)
-                .background(Brush.verticalGradient(if (Ui.dark) listOf(Color(0xF2171A23), Color(0xF20D0F15)) else listOf(Color(0xFAFFFFFF), Color(0xFAF1F2FD))))
-                .border(1.dp, GlassBorder, shape).padding(22.dp),
+                .background(Surf).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, textAlign = TextAlign.Center)

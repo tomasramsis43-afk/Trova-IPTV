@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
     // Intentional Activity override: translate remote-specific Back keys into Android Back handling.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) { vm.lastKey = event.keyCode; vm.lastKeyAt = android.os.SystemClock.uptimeMillis() }
         if (event.action == KeyEvent.ACTION_UP) {
             val backLike = event.keyCode == KeyEvent.KEYCODE_ESCAPE ||
                 (vm.screen == Screen.Player &&

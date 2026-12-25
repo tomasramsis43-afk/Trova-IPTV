@@ -194,12 +194,11 @@ private fun SettingsCard(
         Modifier
             .fillMaxWidth()
             .scale(sc)
-            .then(if (focused) Modifier.softShadow(shape, 16.dp, tint) else Modifier)
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (focused) SurfHigh else Surf)
-            .border(1.dp, if (focused) tint.copy(alpha = 0.65f) else Hairline, shape)
+            .then(if (focused) Modifier.border(FocusRing, Accent, shape) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = if (tv) 16.dp else 14.dp)
     ) {

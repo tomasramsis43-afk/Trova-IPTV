@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -89,6 +90,17 @@ fun MainScreen(vm: AppViewModel) {
         repeat(15) { if (vm.enterContent()) return@LaunchedEffect; delay(130) }
     }
 
+    // The card under the remote was removed (Continue watching, favourites, hidden...): stay on the page, on the card beside it.
+    LaunchedEffect(vm.focusLostTick) {
+        if (vm.focusLostTick == 0 || !d.tv) return@LaunchedEffect
+        repeat(12) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (vm.focusedCard != null) return@LaunchedEffect
+            vm.enterContent()
+            delay(50)
+        }
+    }
+
     // The header floats ON TOP of the page. On Home the hero artwork runs behind it (edge to edge);
     // on the other pages the content simply starts below the measured header height.
     val onHome = vm.tab == Tab.Home && vm.query.isBlank()
@@ -98,9 +110,10 @@ fun MainScreen(vm: AppViewModel) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchTick by remember { mutableStateOf(0) }
     val searchReq = remember { androidx.compose.ui.focus.FocusRequester() }
+    val pageReq = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         if (sideNav) {
-            Content(vm, d, 12.dp, Modifier.fillMaxSize().padding(start = RAIL_W))
+            Content(vm, d, 12.dp, Modifier.fillMaxSize().padding(start = RAIL_W).focusRequester(pageReq).focusGroup())
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = RAIL_W)) {
                 if (searchOpen || vm.query.isNotEmpty()) {
                     val edge = edgePad(d)
@@ -111,7 +124,7 @@ fun MainScreen(vm: AppViewModel) {
                 }
                 StatusStrip(vm, d)
             }
-            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, modifier = Modifier.align(Alignment.CenterStart))
+            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, enterPage = { runCatching { pageReq.requestFocus() } })
         } else {
             Content(vm, d, barH, Modifier.fillMaxSize())
             Column(
@@ -324,7 +337,7 @@ private fun HomeTab(vm: AppViewModel, d: Device) {
                         horizontalArrangement = Arrangement.spacedBy(d.gap),
                         contentPadding = PaddingValues(start = edge.start, end = edge.end, top = 4.dp, bottom = 4.dp)
                     ) {
-                        itemsIndexed(s.items) { i, c -> HomeCard(vm, d, s, c, i + 1) }
+                        itemsIndexed(s.items) { i, c -> HomeCard(vm, d, s, c, i) }
                     }
                     WarmAhead(vm, rowState, s.items, landscape = !d.portrait, thumb = !d.tv)
                 }
@@ -401,8 +414,8 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             }
         }
     ) {
-        // Card width from the height that is really left under the poster (title + caption + padding ~ 84dp).
-        val cardW = ((maxHeight - 100.dp) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
+        // Card width from the height that is really left under the poster (row title + caption + next-row hint + padding ~ 114dp).
+        val cardW = ((maxHeight - 114.dp) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
             val s = shown.coerceIn(0, count - 1)
             val shelf = shelfAt(s)
@@ -412,7 +425,7 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             } else if (hasMatches && s == matchesIdx) {
                 Column(Modifier.padding(top = 8.dp)) { MatchesRow(vm, d, matches, edge.start, edge.end, cardW) }
             } else if (shelf == null) {
-                ContinueRow(vm, d, cont, edge.start, edge.end, Modifier.padding(top = 8.dp))
+                ContinueRow(vm, d, cont, edge.start, edge.end, Modifier.padding(top = 8.dp), cardW) { k -> lastKey[s] = k }
             } else {
                 Column(Modifier.padding(top = 8.dp)) {
                     Row(
@@ -420,10 +433,9 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            shelf.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink,
+                            shelf.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                         )
-                        Text("${shelf.items.size}", fontSize = 12.sp, color = TextMuted)
                     }
                     val rowState = vm.listState("row:" + shelf.title)
                     LazyRow(
@@ -431,7 +443,7 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
                         horizontalArrangement = Arrangement.spacedBy(d.gap),
                         contentPadding = PaddingValues(start = edge.start, end = edge.end, top = 4.dp, bottom = 4.dp)
                     ) {
-                        itemsIndexed(shelf.items) { i, c -> HomeCard(vm, d, shelf, c, i + 1, cardW) { k -> lastKey[s] = k } }
+                        itemsIndexed(shelf.items) { i, c -> HomeCard(vm, d, shelf, c, i, cardW) { k -> lastKey[s] = k } }
                     }
                     WarmAhead(vm, rowState, shelf.items, landscape = !d.portrait, thumb = !d.tv)
                 }
@@ -568,7 +580,7 @@ private fun HomeHero(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun HomeCard(vm: AppViewModel, d: Device, s: Shelf, ch: Channel, rank: Int, wideWidth: Dp? = null, onFocused: (String) -> Unit = {}) {
+private fun HomeCard(vm: AppViewModel, d: Device, s: Shelf, ch: Channel, index: Int, wideWidth: Dp? = null, onFocused: (String) -> Unit = {}) {
     val key = s.title + "|" + ch.url + ch.id
     Row(verticalAlignment = Alignment.Bottom) {
         val art = s.art[ch.url]
@@ -579,9 +591,11 @@ private fun HomeCard(vm: AppViewModel, d: Device, s: Shelf, ch: Channel, rank: I
             onFocusExtra = { vm.homeFocus = ch; onFocused(key) },
             tmdbArt = art,
             adaptive = true,
-            rank = if (s.ranked) rank else null,
+            rank = if (s.ranked) index + 1 else null,
             badge = s.badges[ch.url],
-            badgeAccent = s.title == vm.tx(R.string.shelf_new_episodes)
+            badgeAccent = s.title == vm.tx(R.string.shelf_new_episodes),
+            quiet = d.tv,
+            beside = { FocusRules.neighbours(index, s.items.size) { s.title + "|" + s.items[it].url + s.items[it].id } }
         )
     }
 }
@@ -629,8 +643,6 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
     val poster = vm.tab != Tab.Live
     val items = vm.visible
 
-    SideEffect { vm.firstKey = items.firstOrNull()?.let { it.url + it.id } }
-
     // Continue watching has its own category (GROUP_CONT): movies in Movies, episodes in Series.
     val cont = when (vm.tab) {
         Tab.Movies -> vm.continueItems.filter { it.kind == Kind.Movie }
@@ -638,6 +650,8 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
         else -> emptyList()
     }
     val showCont = vm.group == GROUP_CONT && vm.tab != Tab.Live
+    SideEffect { vm.firstKey = if (showCont) cont.firstOrNull()?.let { contKey(it) } else items.firstOrNull()?.let { it.url + it.id } }
+    fun beside(i: Int) = FocusRules.neighbours(i, items.size) { items[it].url + items[it].id }
     // Live on TV / wide screens: a TV-guide list (number, logo, now + progress) and a side panel for the channel under the remote.
     val liveList = !poster && (d.tv || d.twoPane)
     var liveFocus by remember(vm.tab, vm.group) { mutableStateOf<Channel?>(null) }
@@ -653,7 +667,7 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
                 horizontalArrangement = Arrangement.spacedBy(d.gap), verticalArrangement = Arrangement.spacedBy(d.gap + 6.dp),
                 contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 24.dp), modifier = modifier
             ) {
-                items(cont, key = { it.key }) { ContinueCard(vm, d, it) }
+                itemsIndexed(cont, key = { _, it -> it.key }) { i, it -> ContinueCard(vm, d, it, Modifier.fillMaxWidth(), { contBeside(cont, i) }) }
             }
             return
         }
@@ -668,7 +682,7 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
                 state = vm.listState("live:" + vm.group), modifier = modifier,
                 verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 24.dp)
             ) {
-                items(items, key = { it.url + it.id }) { ch -> LiveRow(vm, ch, onFocused = { liveFocus = it }) }
+                itemsIndexed(items, key = { _, it -> it.url + it.id }) { i, ch -> LiveRow(vm, ch, onFocused = { liveFocus = it }, beside = { beside(i) }) }
             }
             return
         }
@@ -680,7 +694,7 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
             horizontalArrangement = Arrangement.spacedBy(d.gap), verticalArrangement = Arrangement.spacedBy(d.gap + 6.dp),
             contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 24.dp), modifier = modifier
         ) {
-            items(items, key = { it.url + it.id }) { ch -> if (poster) PosterCard(vm, ch) else LiveCard(vm, ch) }
+            itemsIndexed(items, key = { _, it -> it.url + it.id }) { i, ch -> if (poster) PosterCard(vm, ch, beside = { beside(i) }) else LiveCard(vm, ch, beside = { beside(i) }) }
         }
     }
 
