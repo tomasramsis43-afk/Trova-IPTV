@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -137,13 +138,16 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
     }
 }
 
-/** Rounded glass strip that holds one group of buttons; the darker layer keeps the icons readable over bright artwork. */
+/** Glass surface of the side menu and the category panel; the darker layer keeps what is on it readable over bright artwork. */
+internal fun Modifier.glassCapsule(shape: Shape): Modifier =
+    clip(shape).background(Bg.copy(alpha = 0.55f)).background(Ink.copy(alpha = 0.10f)).border(1.dp, Ink.copy(alpha = 0.18f), shape)
+
+/** Rounded glass strip that holds one group of buttons. */
 @Composable
 private fun Capsule(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(50)
     Column(
-        Modifier.clip(shape).background(Bg.copy(alpha = 0.55f)).background(Ink.copy(alpha = 0.10f))
-            .border(1.dp, Ink.copy(alpha = 0.18f), shape).padding(CAPSULE_PAD.dp),
+        Modifier.glassCapsule(shape).padding(CAPSULE_PAD.dp),
         verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp),
         content = content
     )
