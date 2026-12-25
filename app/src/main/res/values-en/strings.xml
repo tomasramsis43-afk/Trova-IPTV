@@ -906,4 +906,6 @@
     <string name="act_resume">Resume</string>
     <string name="act_continue_ep">Continue %1$s</string>
     <string name="act_play_ep">Play %1$s</string>
+    <string name="player_menu">More</string>
+    <string name="player_next_in">Next episode in %1$ds</string>
 </resources>

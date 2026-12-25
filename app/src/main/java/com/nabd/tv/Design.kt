@@ -86,6 +86,10 @@ val OverlayText = Color(0xFFB8C2CF)
 val OverlayTextMuted = Color(0xFF9AA3B8)
 /** Hairline border of panels drawn over video. */
 val OverlayLine = Color(0x44FFFFFF)
+/** Panels, menus and the focused control over the video: the app's own dark colours in both themes. */
+val OverlayPanel = Color(0xF20C1B2B)
+val OverlayFocus = Color(0xFFEAF7FF)
+val OverlayOnFocus = Color(0xFF06121F)
 /** Dark scrims behind panels / labels drawn over video (medium and strong). */
 val OverlayScrim = Color(0x99000000)
 val OverlayScrimStrong = Color(0xCC000000)

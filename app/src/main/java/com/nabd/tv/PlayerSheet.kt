@@ -392,12 +392,7 @@ fun PlayerSheet(
                                     }
                                 })
                             }
-                            val sleepLabel = when {
-                                ui.sleepEnd -> S(R.string.a_db02b041)
-                                vm.sleepAt > 0 -> S(R.string.x_min_left, ((vm.sleepAt - System.currentTimeMillis()).coerceAtLeast(0) / 60000L) + 1)
-                                else -> S(R.string.a_bafc4458)
-                            }
-                            SheetRow(S(R.string.a_9fa87337), sleepLabel) {
+                            SheetRow(S(R.string.a_9fa87337), sleepLabel(ui, vm)) {
                                 openChoice(S(R.string.a_558d3a2f), listOf(15, 30, 45, 60, 90, 120).map { m ->
                                     SheetOption(S(R.string.x_minutes, m)) { actions.setSleep(m) }
                                 } + listOf(

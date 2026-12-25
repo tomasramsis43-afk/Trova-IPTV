@@ -1,7 +1,8 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.nabd.tv
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -10,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.Text
 import kotlin.math.roundToInt
 
@@ -33,15 +36,23 @@ private class PopItem(
     val value: String = "",
     val selected: Boolean = false,
     val enabled: Boolean = true,
+    val header: Boolean = false,     // a small title inside the list, never focused
     val opensSub: Boolean = false,   // true: stays open and shows a sub-list; false: applies and closes
-    val action: () -> Unit
+    val action: () -> Unit = {}
 )
+
+/** What the sleep timer is set to, in words. */
+internal fun sleepLabel(ui: PlayerUiState, vm: AppViewModel): String = when {
+    ui.sleepEnd -> S(R.string.a_db02b041)
+    vm.sleepAt > 0 -> S(R.string.x_min_left, ((vm.sleepAt - System.currentTimeMillis()).coerceAtLeast(0) / 60000L) + 1)
+    else -> S(R.string.a_bafc4458)
+}
 
 /**
  * Small menu that pops up right above the button that opened it (⋮ settings, CC subtitles, ☰ episodes):
  * a handful of rows instead of the full-height settings panel. "More…" opens the full panel for the rare options.
  */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.tv.material3.ExperimentalTvMaterial3Api::class)
 @Composable
 fun BoxScope.PlayerPopup(
     kind: PopupKind,
@@ -54,6 +65,8 @@ fun BoxScope.PlayerPopup(
     store: Store,
     vm: AppViewModel,
     actions: PlayerActions,
+    player: ExoPlayer,
+    live: Boolean,
     ch: Channel
 ) {
     val dev = LocalDevice.current
@@ -83,6 +96,14 @@ fun BoxScope.PlayerPopup(
         )
     fun pictureItems() = AspectMode.entries.map { a -> PopItem(a.label, selected = a == ui.aspect) { actions.setAspect(a) } }
 
+    val qualities = remember(ui.tracksRev, ch.url) { player.videoQualities() }
+    val manualH = remember(ui.tracksRev, ch.url) { player.manualVideoHeight() }
+    fun qualityItems() = listOf(PopItem(S(R.string.quality_auto), selected = manualH == null) { player.setVideoQuality(null); ui.tracksRev++ }) +
+        qualities.map { q -> PopItem(q.label, selected = manualH == q.height) { player.setVideoQuality(q); ui.tracksRev++ } }
+    fun sleepItems() = listOf(PopItem(S(R.string.a_bafc4458), selected = vm.sleepAt <= 0L && !ui.sleepEnd) { actions.cancelSleep() }) +
+        listOf(15, 30, 45, 60, 90, 120).map { m -> PopItem(S(R.string.x_minutes, m)) { actions.setSleep(m) } } +
+        (if (live) emptyList() else listOf(PopItem(S(R.string.a_db02b041), selected = ui.sleepEnd) { actions.setSleepEnd() }))
+
     val eps = vm.episodes
     val seasons = eps.map { it.season }.distinct().sorted()
     var season by remember(ch.url) { mutableStateOf(eps.firstOrNull { it.url == ch.url }?.season ?: seasons.firstOrNull() ?: 1) }
@@ -91,7 +112,11 @@ fun BoxScope.PlayerPopup(
     val title: String?
     val items: List<PopItem>
     when {
-        kind == PopupKind.Subs -> { title = null; items = subItems() }
+        kind == PopupKind.Subs -> {
+            title = null
+            items = if (!dev.tv) subItems()
+                else listOf(PopItem(subLabel, header = true)) + subItems() + PopItem(s, header = true) + audioItems()
+        }
         kind == PopupKind.Episodes && sub == "seasons" -> {
             title = S(R.string.a_68474436)
             items = seasons.map { n -> PopItem(S(R.string.detail_season, n), selected = n == season) { season = n; onSub(null) } }
@@ -117,7 +142,33 @@ fun BoxScope.PlayerPopup(
         sub == "speed" -> { title = S(R.string.a_1bcf7e91); items = speedItems() }
         sub == "subs" -> { title = subLabel; items = subItems() }
         sub == "audio" -> { title = s; items = audioItems() }
+        sub == "quality" -> { title = S(R.string.player_quality); items = qualityItems() }
+        sub == "sleep" -> { title = S(R.string.a_9fa87337); items = sleepItems() }
         sub == "picture" -> { title = PlayerTab.Display.label; items = pictureItems() }
+        // TV: subtitles and sound have their own button, so this list holds only the rest.
+        dev.tv -> {
+            title = null
+            val nowH = ui.videoH
+            val qVal = when {
+                manualH != null -> qualityLabel(manualH)
+                nowH > 0 -> qualityLabel(nowH)
+                else -> S(R.string.quality_auto)
+            }
+            items = buildList {
+                add(PopItem(S(R.string.player_quality), qVal, opensSub = true) {
+                    if (qualities.size > 1) onSub("quality")
+                    else {
+                        val h = qualities.firstOrNull()?.height ?: nowH
+                        vm.say(if (h > 0) S(R.string.quality_single, qualityLabel(h)) else S(R.string.quality_unknown))
+                    }
+                })
+                if (!live) add(PopItem(S(R.string.a_1bcf7e91), if (ui.speed == 1f) "1x" else "${ui.speed}x", opensSub = true) { onSub("speed") })
+                add(PopItem(PlayerTab.Display.label, ui.aspect.label.substringBefore(' '), opensSub = true) { onSub("picture") })
+                add(PopItem(S(R.string.a_9fa87337), sleepLabel(ui, vm), opensSub = true) { onSub("sleep") })
+                if (!live && vm.hasPreviousEpisode(ch)) add(PopItem(S(R.string.pc_prev)) { actions.prevEpisode() })
+                add(PopItem(S(R.string.player_more), opensSub = true) { onMore(PlayerTab.Playback) })
+            }
+        }
         else -> {
             title = null
             val subVal = if (!ui.subOn) offLabel else ui.textTracks.firstOrNull { it.selected }?.label ?: ui.extSub?.name ?: "—"
@@ -141,11 +192,13 @@ fun BoxScope.PlayerPopup(
 
     val shape = RoundedCornerShape(14.dp)
     Column(
-        Modifier.align(Alignment.BottomEnd)
-            .padding(end = pad + btn * slot, bottom = if (dev.tv) 150.dp else 112.dp)
+        // TV: over the button that opened it (menu and sound on the physical left, episodes on the right, in every language).
+        (if (!dev.tv) Modifier.align(Alignment.BottomEnd).padding(end = pad + btn * slot, bottom = 112.dp)
+        else if (kind == PopupKind.Episodes) Modifier.align(AbsoluteAlignment.BottomRight).absolutePadding(right = pad, bottom = 112.dp)
+        else Modifier.align(AbsoluteAlignment.BottomLeft).absolutePadding(left = pad + (if (kind == PopupKind.Subs) 80.dp else 0.dp), bottom = 112.dp))
             .width(if (dev.tv) 260.dp else 230.dp)
             .heightIn(max = (dev.heightDp - 190).coerceAtLeast(140).dp)
-            .clip(shape).background(Color(0xF2121420)).border(1.dp, Color(0x22FFFFFF), shape)
+            .clip(shape).background(OverlayPanel)
             .pointerInput(Unit) { detectTapGestures { } }
             .focusProperties { exit = { FocusRequester.Cancel } }
             .focusGroup()
@@ -155,9 +208,13 @@ fun BoxScope.PlayerPopup(
         if (title != null) {
             PopRow("‹  $title", "", false, true, null) { onSub(null) }
         }
-        val target = items.indexOfFirst { it.selected }.takeIf { it >= 0 } ?: 0
+        val target = items.indexOfFirst { it.selected }.takeIf { it >= 0 } ?: items.indexOfFirst { !it.header }.coerceAtLeast(0)
         items.forEachIndexed { i, it ->
-            PopRow(it.label, it.value, it.selected, it.enabled, if (i == target && title == null || (title != null && i == target)) first else null) {
+            if (it.header) Text(
+                it.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OverlayText, maxLines = 1,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = if (i == 0) 6.dp else 14.dp, bottom = 4.dp)
+            )
+            else PopRow(it.label, it.value, it.selected, it.enabled, if (i == target && title == null || (title != null && i == target)) first else null) {
                 it.action()
                 actions.interact()
                 if (!it.opensSub) onClose()
@@ -176,7 +233,7 @@ private fun PopRow(label: String, value: String, selected: Boolean, enabled: Boo
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (focused) Color.White else if (selected) Color(0x24FFFFFF) else Color.Transparent)
+            .background(if (focused) OverlayFocus else if (selected) Color(0x24FFFFFF) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -184,12 +241,12 @@ private fun PopRow(label: String, value: String, selected: Boolean, enabled: Boo
         Text(
             label, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f),
             fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (focused) Color(0xFF101522) else if (!enabled) Color(0x66FFFFFF) else Color.White
+            color = if (focused) OverlayOnFocus else if (!enabled) Color(0x66FFFFFF) else Color.White
         )
         val v = if (selected && value.isEmpty()) "✓" else value
         if (v.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
-            Text(v, fontSize = 12.sp, maxLines = 1, color = if (focused) Color(0xFF3A4A8A) else Accent)
+            Text(v, fontSize = 12.sp, maxLines = 1, color = if (focused) Color(0xFF0F766E) else OverlayText)
         }
     }
 }

@@ -29,7 +29,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale as dsScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -158,6 +162,44 @@ fun VodBtn(
     }
 }
 
+/** Play / pause of the TV bar: always a solid light disc, with an accent ring under the remote. */
+@Composable
+private fun PlayDisc(playing: Boolean, focusRequester: FocusRequester, onFocus: () -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.size(54.dp).focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
+            .then(if (focused) Modifier.border(FocusRing, Accent, CircleShape) else Modifier)
+            .padding(5.dp).clip(CircleShape).background(OverlayFocus)
+            .semantics { contentDescription = S(if (playing) R.string.pc_pause else R.string.pc_play) }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { VIcon(if (playing) VIc.Pause else VIc.Play, OverlayOnFocus, 24.dp) }
+}
+
+/** The one control bar of the TV player: options on the left, playback in the middle, [end] on the right, in every language. */
+@Composable
+private fun TvBar(
+    ui: PlayerUiState, seekInterval: Int, playFocus: FocusRequester, onInteract: () -> Unit, onToggle: () -> Unit,
+    onSettings: () -> Unit, onSubs: () -> Unit, onRewind: () -> Unit, onForward: () -> Unit,
+    forwardLabel: String = "+$seekInterval", end: @Composable () -> Unit
+) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PlayerPill(tr(R.string.player_menu), onFocus = onInteract, onClick = onSettings)
+                PlayerPill(tr(R.string.cap_subs_audio), onFocus = onInteract, onClick = onSubs)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PlayerPill("-$seekInterval", description = tr(R.string.pc_rewind, seekInterval), onFocus = onInteract, onClick = onRewind)
+                PlayDisc(ui.wantPlay, playFocus, onInteract, onToggle)
+                PlayerPill(forwardLabel, description = tr(R.string.pc_forward, seekInterval), onFocus = onInteract, onClick = onForward)
+            }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) { end() }
+        }
+    }
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CaptionBtn(ic: VIc, label: String, size: Dp, onFocus: () -> Unit, onClick: () -> Unit) {
@@ -176,7 +218,7 @@ private fun CaptionBtn(ic: VIc, label: String, size: Dp, onFocus: () -> Unit, on
 fun BoxScope.VodOverlay(
     title: String, subtitle: String?, ui: PlayerUiState, thumbnails: ThumbnailLoader?, seekInterval: Int,
     hasPrev: Boolean, hasNext: Boolean, hasEpisodes: Boolean,
-    timelineFocus: FocusRequester,
+    timelineFocus: FocusRequester, playFocus: FocusRequester,
     onBack: () -> Unit, onToggle: () -> Unit, onSeekBy: (Long) -> Unit, onSeekTo: (Long) -> Unit,
     onPrev: () -> Unit, onNext: () -> Unit, onSubs: () -> Unit, onEpisodes: () -> Unit,
     onSettings: () -> Unit, onPip: () -> Unit, onLock: () -> Unit, onInteract: () -> Unit
@@ -186,6 +228,39 @@ fun BoxScope.VodOverlay(
     val side = if (dev.tv) 48.dp else 42.dp
     val big = if (dev.tv) 56.dp else 48.dp
     val pad = if (dev.tv) 48.dp else 14.dp
+
+    if (dev.tv) {
+        // What is playing at the top, one bar at the bottom. Back on the remote hides them, so there is no button for it.
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xCC06121F), Color.Transparent)))
+                .padding(start = pad, end = pad, top = 27.dp, bottom = 40.dp)
+        ) {
+            Text(title, fontSize = 22.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 14.sp, lineHeight = 21.sp, color = Color(0xFFD3E0EC), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF206121F))))
+                .padding(start = pad, end = pad, top = 40.dp, bottom = 20.dp)
+        ) {
+            if (ui.duration > 0) {
+                PlayerTimeline(
+                    ui = ui, seekInterval = seekInterval, thumbnails = thumbnails,
+                    onSeekBy = onSeekBy, onSeekTo = onSeekTo, onInteract = onInteract, focusRequester = timelineFocus, onToggle = onToggle
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            TvBar(
+                ui, seekInterval, playFocus, onInteract, onToggle, onSettings, onSubs,
+                onRewind = { onSeekBy(-seekInterval * 1_000L) }, onForward = { onSeekBy(seekInterval * 1_000L) }
+            ) {
+                if (hasEpisodes) PlayerPill(tr(R.string.detail_episodes), onFocus = onInteract, onClick = onEpisodes)
+                if (hasNext) PlayerPill(tr(R.string.pc_next), onFocus = onInteract, onClick = onNext)
+            }
+        }
+        return
+    }
 
     // Top: just the back button (and PiP / lock on touch); the picture stays clean.
     Row(
@@ -224,7 +299,7 @@ fun BoxScope.VodOverlay(
                 Row(horizontalArrangement = Arrangement.spacedBy(if (dev.tv) 14.dp else if (narrow) 2.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (hasPrev) VodBtn(VIc.Prev, size = side, onFocus = onInteract, onClick = onPrev)
                     VodBtn(VIc.Back10, size = side, onFocus = onInteract) { onSeekBy(-seekInterval * 1_000L) }
-                    VodBtn(if (ui.wantPlay) VIc.Pause else VIc.Play, size = big, primary = true, onFocus = onInteract, onClick = onToggle)
+                    VodBtn(if (ui.wantPlay) VIc.Pause else VIc.Play, size = big, primary = true, focusRequester = playFocus, onFocus = onInteract, onClick = onToggle)
                     VodBtn(VIc.Fwd10, size = side, onFocus = onInteract) { onSeekBy(seekInterval * 1_000L) }
                     if (hasNext) VodBtn(VIc.Next, size = side, onFocus = onInteract, onClick = onNext)
                 }
@@ -361,7 +436,16 @@ fun BoxScope.LiveOverlay(
                 CaptionBtn(VIc.Settings, tr(R.string.cap_settings), side, onInteract, onSettings)
             }
         }
-        if (narrow) {
+        if (dev.tv) {
+            TvBar(
+                ui, seekInterval, playFocus, onInteract, onToggle, onSettings, onSubs, onRewind = onRewind,
+                onForward = { if (behindLive) onLiveEdge() else onSeekBy(seekInterval * 1_000L) },
+                forwardLabel = if (behindLive) tr(R.string.live_now_badge) else "+$seekInterval"
+            ) {
+                PlayerPill((if (isFav) "★ " else "☆ ") + tr(if (isFav) R.string.cap_fav_remove else R.string.cap_fav_add), onFocus = onInteract, onClick = onFav)
+                PlayerPill(tr(R.string.cap_channels), onFocus = onInteract, onClick = onChannels)
+            }
+        } else if (narrow) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 transport(); options()
             }

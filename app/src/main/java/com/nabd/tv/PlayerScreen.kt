@@ -113,7 +113,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
         PlayerStatusLayers(ui, vm, actions, feedback, showSkip, skipLabel) { doSkip() }
 
-        PlayerControlLayers(ui, store, vm, actions, player, chRef, live, vod, dev, seriesKey, am, thumbnails,
+        PlayerControlLayers(ui, store, vm, actions, player, chRef, live, vod, dev, seriesKey, thumbnails,
             timelineFocus, playFocus, popupState, popupSubState) { openSheet(it) }
 
         if (ui.panel && live && !vm.inPip) {
