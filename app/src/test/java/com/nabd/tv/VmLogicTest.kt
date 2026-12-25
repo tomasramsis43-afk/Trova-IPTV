@@ -120,4 +120,14 @@ class VmLogicProblemTest {
         assertEquals(listOf(1, 2), all.first)
         assertEquals(emptyList<Int>(), VmLogic.finishedSeasons(emptyList()) { true }.first)
     }
+
+    @Test fun seriesPageOpensOnTheRightEpisode() {
+        val eps = listOf(Episode(1, 1, "", "a"), Episode(1, 2, "", "b"), Episode(2, 1, "", "c"))
+        fun start(last: String?, watching: String?, vararg done: String) = VmLogic.startEpisode(eps, last, watching) { it in done }
+        assertEquals(2, start("c", "b"))
+        assertEquals(1, start("gone", "b"))
+        assertEquals(2, start(null, null, "a", "b"))      // the first season is finished: on to the next one
+        assertEquals(0, start(null, null, "a", "b", "c"))
+        assertEquals(0, VmLogic.startEpisode(emptyList(), null, null) { false })
+    }
 }
