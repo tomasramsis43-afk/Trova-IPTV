@@ -151,10 +151,10 @@ private fun RailItem(
             .clip(RoundedCornerShape(12.dp))
             .background(if (focused) Ink else if (selected) Accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(start = 14.dp, end = 10.dp),
+            .padding(start = 10.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NIcon(ic, tint, 28.dp)
+        NIcon(ic, tint, 36.dp)
         if (expanded) {
             Spacer(Modifier.width(14.dp))
             Text(

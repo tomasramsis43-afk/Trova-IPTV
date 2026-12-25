@@ -6,16 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,8 +21,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -45,12 +38,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Height of the strip at the bottom of the TV home that shows the top of the next row. */
-internal val PEEK_H: Dp = 56.dp
-
 /**
  * TV home: the artwork of the title under the remote fills the whole screen, its facts and buttons sit on the start side,
- * and [row] (one row of cards plus a glimpse of the next) takes the rest. [inset] keeps the content clear of the side menu.
+ * and [row] (one row of cards) takes the rest. [inset] keeps the content clear of the side menu.
  */
 @Composable
 internal fun TvHome(vm: AppViewModel, d: Device, c: Channel, inset: Dp, row: @Composable (Modifier) -> Unit) {
@@ -157,26 +147,3 @@ internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLine
 @Composable
 internal fun TvStory(text: String, lines: Int) =
     Text(text, fontSize = 14.sp, lineHeight = 22.sp, color = if (Ui.dark) Color(0xFFD3E0EC) else Ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
-
-/** The name of the next row and the top edge of its pictures: shows there is more below. Not focusable; Down brings the row in. */
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-internal fun PeekRow(vm: AppViewModel, d: Device, title: String, art: List<Channel>, cardW: Dp, modifier: Modifier = Modifier) {
-    val edge = edgePad(d)
-    Column(modifier.fillMaxWidth().height(PEEK_H).padding(start = edge.start)) {
-        Text(title, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
-            Row(
-                Modifier.wrapContentHeight(Alignment.Top, unbounded = true).wrapContentWidth(Alignment.Start, unbounded = true).alpha(0.5f),
-                horizontalArrangement = Arrangement.spacedBy(d.gap)
-            ) {
-                art.forEach { ch ->
-                    Box(Modifier.width(cardW).aspectRatio(16f / 9f).clip(RoundedCornerShape(Radius.poster)).background(SurfHigh)) {
-                        AdaptiveArtImage(vm, ch, landscape = true, cropFallback = true, modifier = Modifier.fillMaxSize())
-                    }
-                }
-            }
-        }
-    }
-}

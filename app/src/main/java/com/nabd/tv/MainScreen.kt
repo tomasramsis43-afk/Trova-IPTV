@@ -357,8 +357,8 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
 }
 
 /**
- * TV home, one row at a time. The title area stays where it is; under it ONE row is active, with the top edge of the
- * next one at the bottom of the screen. Down / Up on the remote fade the row out and the next / previous one in
+ * TV home, one row at a time. The title area stays where it is; under it only ONE row is on screen,
+ * nothing of the next one. Down / Up on the remote fade the row out and the next / previous one in
  * (continue watching, trending movies, trending series, ...). Up on the first row falls through to the poster and the
  * header as before; Down on the last row does nothing. The row you were on (and the card in it) is remembered when you
  * open a title and come back.
@@ -428,8 +428,8 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             }
         }
     ) {
-        // Card width from the height that is really left (row title + caption + padding ~ 101dp, plus the glimpse of the next row).
-        val cardW = ((maxHeight - 101.dp - PEEK_H) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
+        // Card width from the height that is really left (row title + caption + padding ~ 101dp).
+        val cardW = ((maxHeight - 101.dp) * (16f / 9f)).coerceIn(120.dp, d.shelfPoster * 2.6f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
             val s = shown.coerceIn(0, count - 1)
             val shelf = shelfAt(s)
@@ -467,23 +467,6 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
                     WarmAhead(vm, rowState, shelf.items, landscape = !d.portrait, thumb = !d.tv)
                 }
             }
-        }
-        // The row Down brings in: its name and the top of its pictures, so the one-row home never hides what is below.
-        val nextTitle = (idx + 1).takeIf { it < count }?.let { n ->
-            when {
-                n >= base -> up[n - base].first
-                hasMatches && n == matchesIdx -> tr(R.string.matches_today)
-                shelfAt(n) == null -> cont[n].first
-                else -> shelfAt(n)?.title
-            }
-        }
-        if (nextTitle != null) {
-            val n = idx + 1
-            val art = remember(n, shelves, cont, lead) {
-                if (n >= base || (hasMatches && n == matchesIdx)) emptyList()
-                else shelfAt(n)?.items?.take(7) ?: cont[n].second.take(7).map { it.titleChannel() }
-            }
-            PeekRow(vm, d, nextTitle, art, cardW, Modifier.align(Alignment.BottomStart))
         }
     }
 }
