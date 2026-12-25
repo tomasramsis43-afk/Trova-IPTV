@@ -119,8 +119,7 @@ internal fun AppViewModel.advanceAfterFinish(c: Channel) {
         val still = try { repo.episodeStills(m.seriesName, t.season)[t.num] } catch (_: Exception) { null }
         store.saveEpMeta(t.url, EpMeta(m.seriesUrl, m.seriesName, t.season, t.num, t.title, still ?: VmLogic.episodeImage(t, eps, c.logo)))
         store.setContCursor(m.seriesUrl, t.url)
-        bumpShelves()
-        continueItems.firstOrNull { ci -> ci.episodeUrl == t.url }?.let { ci -> WatchNext.publishNext(ctx, ci) }   // Android TV "next episode" tile
+        bumpShelves(); syncWatchNext()
     }
 }
 
@@ -146,17 +145,15 @@ fun AppViewModel.removeFromContinue(it: ContinueItem) {
         val urls = history.filter { h -> (store.epMeta(h.url) ?: legacyMeta(h))?.seriesUrl == it.seriesUrl }.map { h -> h.url }
         store.removeSeriesProgress(it.seriesUrl, urls)
     }
-    WatchNext.remove(ctx, it.episodeUrl)
     history = store.history()
-    bumpShelves(); say(tx(R.string.menu_removed))
+    bumpShelves(); syncWatchNext(); say(tx(R.string.menu_removed))
 }
 
 /** Removes one movie / episode from the watch history (also takes it out of Continue watching). */
 fun AppViewModel.removeFromHistory(c: Channel) {
     store.removeHistory(listOf(c.url))
-    WatchNext.remove(ctx, c.url)
     history = store.history()
-    bumpShelves(); say(tx(R.string.menu_removed))
+    bumpShelves(); syncWatchNext(); say(tx(R.string.menu_removed))
 }
 
 /** Episode that follows the one currently playing, if any (for auto-next). */
@@ -336,11 +333,9 @@ fun AppViewModel.saveProgress(c: Channel, pos: Long, dur: Long) {
     // The last save happens while the player is being torn down (after stop()), so Continue watching must refresh here.
     if (screen != Screen.Player) history = store.history()
     // Launcher/widget updates touch content providers: keep them off the main thread so leaving the player stays quick.
-    val entry = if (parental.visible(c)) store.historyOf(c.url) else null
-    viewModelScope.launch(Dispatchers.IO) {
-        entry?.let { WatchNext.sync(ctx, it) }   // Android TV "Watch Next" row
-        NabdWidget.refresh(ctx)                  // phone home-screen widget
-    }
+    // While playing, now and then is enough (in case the box loses power).
+    if (screen != Screen.Player || System.currentTimeMillis() - watchNextAt > 120_000L) syncWatchNext()
+    viewModelScope.launch(Dispatchers.IO) { NabdWidget.refresh(ctx) }   // phone home-screen widget
 }
 
 fun AppViewModel.restoreAfterKill(tabName: String?, detailFields: Array<String>?) {

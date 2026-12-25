@@ -12,6 +12,8 @@ import androidx.tvprovider.media.tv.PreviewChannel
 import androidx.tvprovider.media.tv.PreviewChannelHelper
 import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,6 +30,9 @@ import java.util.Locale
 @SuppressLint("RestrictedApi")   // the TV provider builders are the documented home-screen API but annotated RestrictTo internally
 object HomeChannel {
     const val MAX = 20
+    private val busy = Mutex()             // two rebuilds at once would create the rows twice
+    private const val SPARE = 32          // titles looked at, so the ones without a working picture can be left out
+    private const val MIN_WITH_ART = 8
 
     /** The rows, in the order they are created. */
     enum class Row(val key: String, @androidx.annotation.StringRes val nameRes: Int, val isDefault: Boolean) {
@@ -107,13 +112,22 @@ object HomeChannel {
      * Rebuilds the rows from the current lists. Call off the main thread. [movies] / [series] null = not loaded here
      * (for example in the background worker): those rows are left as they are.
      */
-    fun sync(
+    suspend fun sync(
         ctx: Context,
         store: Store,
         channels: List<Channel>,
         epg: Map<String, List<Prog>>,
         movies: List<Channel>? = null,
         series: List<Channel>? = null
+    ) = busy.withLock { rebuild(ctx, store, channels, epg, movies, series) }
+
+    private suspend fun rebuild(
+        ctx: Context,
+        store: Store,
+        channels: List<Channel>,
+        epg: Map<String, List<Prog>>,
+        movies: List<Channel>?,
+        series: List<Channel>?
     ) {
         if (Build.VERSION.SDK_INT < 26) { store.homeChannelStatus = "old"; return }
         if (!isTelevision(ctx)) return
@@ -122,9 +136,7 @@ object HomeChannel {
             return
         }
         if (!hasTvProvider(ctx)) { store.homeChannelStatus = "noprovider"; return }
-        val parental = Parental(store)   // a fresh, locked instance: an unlocked session never leaks to the home screen
-        val hidden = store.hiddenChannels
-        val allowed = { c: Channel -> c.url !in hidden && parental.visible(c) && !(store.hasPin && c.group in store.lockedGroups) }
+        val allowed = HomeTitles.allowed(store)
 
         syncRow(ctx, store, Row.Favourites) {
             val live = channels.filter { kindOf(it) == Kind.Live }
@@ -133,17 +145,22 @@ object HomeChannel {
             pick(live, store.favorites, recent, allowed).map { c -> Tile(c.url, c.name, c.logo, VmLogic.nowNext(epg[c.url], now).first) }
         }
         if (movies != null) syncRow(ctx, store, Row.Movies) {
-            pickNew(movies, allowed).map { Tile(it.url, it.name, it.logo, kind = Kind.Movie, added = it.added) }
+            pickNew(movies, allowed, SPARE).map { Tile(it.url, HomeTitles.clean(it.name), it.logo, kind = Kind.Movie, added = it.added) }
         }
         if (series != null) syncRow(ctx, store, Row.Series) {
-            pickNew(series, allowed).map { Tile(it.url, it.name, it.logo, kind = Kind.Series, added = it.added) }
+            pickNew(series, allowed, SPARE).map { Tile(it.url, HomeTitles.clean(it.name), it.logo, kind = Kind.Series, added = it.added) }
         }
+        if (movies != null && series != null) HomeArt.clean(ctx)
     }
 
-    private fun syncRow(ctx: Context, store: Store, row: Row, tiles: () -> List<Tile>) {
+    private suspend fun syncRow(ctx: Context, store: Store, row: Row, tiles: () -> List<Tile>) {
         runCatching {
-            val list = tiles()
-            publish(ctx, store, row, list)
+            val all = tiles()
+            val art = HomeArt.load(ctx, all.mapNotNull { it.logo })
+            // Newest titles whose picture works; when too few do (no connection yet), all of them.
+            val good = all.filter { it.kind == Kind.Live || it.logo in art }
+            val list = (if (good.size >= MIN_WITH_ART) good else all).take(MAX)
+            publish(ctx, store, row, list, art)
             setStatus(store, row, when {
                 list.isEmpty() -> "empty"
                 isBrowsable(ctx, store.homeRowId(row.key)) -> "ok:${list.size}"
@@ -175,7 +192,7 @@ object HomeChannel {
         }.getOrNull() ?: true   // unreadable: do not claim it is hidden
     }
 
-    private fun publish(ctx: Context, store: Store, row: Row, tiles: List<Tile>) {
+    private fun publish(ctx: Context, store: Store, row: Row, tiles: List<Tile>, art: Map<String, HomeArt.Art>) {
         val helper = PreviewChannelHelper(ctx)
         var id = store.homeRowId(row.key)
         if (id >= 0 && helper.getPreviewChannel(id) == null) id = -1L   // app data restored / launcher reset
@@ -206,21 +223,21 @@ object HomeChannel {
         tiles.forEachIndexed { i, t ->
             val key = WatchNext.keyOf(t.url)
             keep += key
-            val p = program(ctx, id, t, key, weight = tiles.size - i)
+            val p = program(ctx, id, t, key, weight = tiles.size - i, art = art[t.logo])
             val pid = existing[key]
             if (pid != null) helper.updatePreviewProgram(pid, p) else helper.publishPreviewProgram(p)
         }
         existing.filterKeys { it !in keep }.values.forEach { runCatching { helper.deletePreviewProgram(it) } }
     }
 
-    private fun program(ctx: Context, channelId: Long, t: Tile, key: String, weight: Int): PreviewProgram {
+    private fun program(ctx: Context, channelId: Long, t: Tile, key: String, weight: Int, art: HomeArt.Art?): PreviewProgram {
         val b = PreviewProgram.Builder()
             .setChannelId(channelId)
             .setTitle(t.name)
             .setInternalProviderId(key)
             .setWeight(weight)
             .setIntent(WatchNext.resumeIntent(ctx, t.url))
-        val art = t.logo?.takeIf { it.startsWith("http") }?.let { Uri.parse(it) }
+        val pic = art?.uri ?: t.logo?.takeIf { it.startsWith("http") }?.let { Uri.parse(it) }
         if (t.kind == Kind.Live) {
             b.setType(TvContractCompat.PreviewPrograms.TYPE_CHANNEL).setLive(true)
             t.now?.let { p ->
@@ -228,14 +245,15 @@ object HomeChannel {
                 b.setDescription(Lang.str(ctx, R.string.home_channel_until, p.title, until))
                 b.setStartTimeUtcMillis(p.start).setEndTimeUtcMillis(p.stop)
             }
-            art?.let { b.setPosterArtUri(it).setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_1_1).setLogoUri(it) }
+            pic?.let { b.setPosterArtUri(it).setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_1_1).setLogoUri(it) }
         } else {
             b.setType(if (t.kind == Kind.Series) TvContractCompat.PreviewPrograms.TYPE_TV_SERIES else TvContractCompat.PreviewPrograms.TYPE_MOVIE)
             if (t.added > 0) {
                 val day = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(t.added * 1000L))
                 b.setDescription(Lang.str(ctx, R.string.home_row_added, day))
             }
-            art?.let { b.setPosterArtUri(it).setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_MOVIE_POSTER) }
+            val shape = if (art?.wide == true) TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9 else TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3
+            pic?.let { b.setPosterArtUri(it).setPosterArtAspectRatio(shape) }
         }
         return b.build()
     }

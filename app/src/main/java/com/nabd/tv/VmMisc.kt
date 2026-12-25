@@ -13,8 +13,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private var lastWatchNextAt = 0L
+internal val AppViewModel.watchNextAt: Long get() = lastWatchNextAt
+
+/** Copies Continue watching to the "Watch Next" row of the Android TV home screen (background thread). */
+internal fun AppViewModel.syncWatchNext() {
+    lastWatchNextAt = System.currentTimeMillis()
+    history = store.history()      // during playback only the store is up to date
+    val items = continueItems
+    viewModelScope.launch(Dispatchers.IO) { WatchNext.sync(ctx, store, items) }
+}
+
 /** Rebuilds the favourites row on the Android TV home screen from the current lists and guide (background thread). */
 fun AppViewModel.syncHomeChannel(done: (() -> Unit)? = null) {
+    syncWatchNext()
     val list = all
     val guide = epg
     // Movies / series only once loaded (null leaves those rows as they are); the merged lists keep one card per title.

@@ -20,6 +20,7 @@ internal fun AppViewModel.reloadProfileState() {
     tab = runCatching { Tab.valueOf(store.startSection) }.getOrDefault(Tab.Home)
     group = GROUP_ALL; query = ""
     parental.lock(); bump(); refreshRecs()
+    syncWatchNext()      // the home screen shows this profile's titles only
 }
 
 internal fun AppViewModel.doSwitch(id: String) { store.switchProfile(id); reloadProfileState(); screen = Screen.Main; startLiveSync() }
