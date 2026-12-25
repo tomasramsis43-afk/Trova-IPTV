@@ -57,6 +57,19 @@ fun DownloadSeasonButton(vm: AppViewModel, s: Channel, eps: List<Episode>) {
     }
 }
 
+/** Downloads and recordings on one page, behind the side menu's library entry. The two buttons stay in place while the list under them changes. */
+@Composable
+fun LibraryTab(vm: AppViewModel) {
+    val rec = vm.tab == Tab.Recordings
+    Column {
+        Row(Modifier.padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PageBtn(tr(R.string.tab_downloads), selected = !rec, icon = Ic.Download) { if (rec) vm.selectTab(Tab.Downloads) }
+            PageBtn(tr(R.string.tab_recordings), selected = rec, icon = Ic.Rec) { if (!rec) vm.selectTab(Tab.Recordings) }
+        }
+        if (rec) RecordingsTab(vm) else DownloadsTab(vm)
+    }
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun DownloadsTab(vm: AppViewModel) {

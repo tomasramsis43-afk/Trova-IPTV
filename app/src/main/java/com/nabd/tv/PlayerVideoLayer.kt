@@ -31,7 +31,6 @@ internal fun PlayerCore.VideoLayer() {
                         Modifier.playerGesturesV2(
                             key = listOf(ch.url, epoch, ui.aspect, live),
                             enabled = true,
-                            sensitivity = store.gestureSensitivity,
                             canSeek = { player.isCurrentMediaItemSeekable || player.duration > 0 },
                             duration = { ui.duration },
                             position = { player.currentPosition },

@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
@@ -98,6 +99,7 @@ fun PlayerScreen(vm: AppViewModel) {
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(rt.rootFocus)
+            .onFocusChanged { rt.rootFocused = it.isFocused }
             .focusable()
             .onPreviewKeyEvent { core.handleRemoteKey(it) }
     ) {

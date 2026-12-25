@@ -323,24 +323,6 @@ fun AppViewModel.tryVodFailover(onNone: () -> Unit): Boolean {
     return true
 }
 
-/** Optional: warm the next and previous channel of the zap list (see [Prefetch]). */
-fun AppViewModel.prefetchNeighbors() {
-    if (!store.prefetchNext || !zapEnabled) return
-    val list = zapList
-    val i = list.indexOfFirst { it.url == current?.url }
-    if (i < 0 || list.size < 2) return
-    val n = list.size
-    val targets = listOf(list[(i + 1) % n], list[(i - 1 + n) % n])
-        .filter { !parental.needsPin(it) && !health.isDead(it.url) }
-    viewModelScope.launch { targets.forEach { Prefetch.warm(it.url) } }
-}
-
-/** Local report of the channels that failed most often, for the settings screen. */
-fun AppViewModel.problemReport(): List<String> = store.worstHealth(15).map { (u, r) ->
-    val name = all.firstOrNull { it.url == u }?.name ?: u.takeLast(30)
-    tx(R.string.x_problem_line, name, tx(if (r.state == Health.Dead) R.string.x_word_dead else R.string.x_word_slow), r.failures)
-}
-
 fun AppViewModel.noteStart(c: Channel) {
     val old = store.historyOf(c.url)
     store.recordWatch(c, kindOf(c), old?.position ?: 0, old?.duration ?: 0, true)
@@ -350,7 +332,7 @@ fun AppViewModel.saveProgress(c: Channel, pos: Long, dur: Long) {
     if (kindOf(c) == Kind.Live || playMode == PlayMode.Catchup) return
     val wasFinished = store.historyOf(c.url)?.finished == true
     store.recordWatch(c, kindOf(c), pos, dur, false)
-    if (!wasFinished && store.historyOf(c.url)?.finished == true) { traktMarkWatched(c); advanceAfterFinish(c); dropLater(c.url); refreshRecs() }
+    if (!wasFinished && store.historyOf(c.url)?.finished == true) { advanceAfterFinish(c); dropLater(c.url); refreshRecs() }
     // The last save happens while the player is being torn down (after stop()), so Continue watching must refresh here.
     if (screen != Screen.Player) history = store.history()
     // Launcher/widget updates touch content providers: keep them off the main thread so leaving the player stays quick.

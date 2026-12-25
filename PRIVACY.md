@@ -24,18 +24,16 @@ Builds from before 10 December 2026 uploaded providers without this encryption. 
 | Your IPTV provider (Xtream / M3U / guide URLs you add) | Always, to load and play content | Your login, as your provider requires |
 | TMDB, TVmaze, AniList, TheIntroDB, AniSkip, Wikidata / Wikimedia | To show posters, logos, ratings, episode dates and skip-intro markers | Titles / ids being looked up (TMDB also receives the app's API key) |
 | Google (Firebase Authentication, Cloud Firestore) | Only if you sign in with Google | Sign-in: your Google account details. Sync: your providers and viewing data, encrypted (see above) |
-| Trakt | Only if you connect it | Your Trakt account activity, through Trakt's own sign-in |
 | OpenSubtitles | Only if you enter your key and account | Your key, account and the title being searched |
 | GitHub Releases (api.github.com, github.com); if GitHub does not answer, the developer's update service (nabdtv-update-server.onrender.com, hosted on Render), which forwards to GitHub Releases | Update checks and downloads (automatic checks can be turned off in Settings) | A normal HTTPS request; your IP address is visible to the service and its host. No identifier or device data is sent |
 | Developer's device counter (Cloudflare Worker) | **Disabled in this build**: the counter URL is blank, so the app sends no counter requests. If a counter endpoint is configured in a future build, the setting controls whether the app sends the install/weekly hit. | No counter data is sent by this build. |
-| Sentry | Only if **you** enter a Sentry address in Settings | A crash log with credentials removed |
 
 The app contains no advertising and no analytics SDK (the Firebase SDK is used only for the optional sign-in and sync; Firebase Analytics is not included). In this build, the developer's device counter is disabled and receives no requests.
 
 ## Local pairing
-When you choose "pair with phone", the TV opens a small web server on your local network for five minutes. The QR code contains a single-use address and, after `#`, an encryption key. Phone browsers do not send that part of the address over the network. The page encrypts the provider login with AES-256-GCM before sending it, so someone who only listens on the Wi-Fi sees ciphertext, not the password. The server accepts the submission only from the phone that opened the page, and only once.
+While the sign-in page is open on a TV, the TV runs a small web server on your local network and shows its QR code. A code lasts five minutes, or five minutes from when a phone opens the page, and is then replaced. The server stops when you leave the page. The QR code contains a single-use address and, after `#`, an encryption key. Phone browsers do not send that part of the address over the network. The page encrypts the provider login with AES-256-GCM before sending it, so someone who only listens on the Wi-Fi sees ciphertext, not the password. The server accepts the submission only from the phone that opened the page, and only once.
 
-This is not a substitute for a trusted network. The page itself is still delivered over HTTP, so a device that can *modify* traffic on the LAN (not merely listen) could replace the page. Only pair on a private Wi-Fi/LAN you trust, never on public or shared networks, and stop pairing on the TV if you do not intend to use it. Anyone who can see the QR code can submit a provider, which is the point of showing it.
+This is not a substitute for a trusted network. The page itself is still delivered over HTTP, so a device that can *modify* traffic on the LAN (not merely listen) could replace the page. Only pair on a private Wi-Fi/LAN you trust, never on public or shared networks, and leave the sign-in page when you are done. Anyone who can see the QR code can submit a provider, which is the point of showing it.
 
 ## Content
 jolo does not provide, host or sell any channels, movies or series. All content comes from the provider you add. You are responsible for having the right to watch it.

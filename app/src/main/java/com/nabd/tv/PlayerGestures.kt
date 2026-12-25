@@ -52,7 +52,6 @@ enum class GestureKind { None, Brightness, Volume, Seek, Zoom, Pan }
 fun Modifier.playerGesturesV2(
     key: Any?,
     enabled: Boolean,
-    sensitivity: Float,
     canSeek: () -> Boolean,
     duration: () -> Long,
     position: () -> Long,
@@ -84,7 +83,7 @@ fun Modifier.playerGesturesV2(
             onLongPress = { onLongPress() }
         )
     }
-    .pointerInput(key, enabled, sensitivity) {
+    .pointerInput(key, enabled) {
         if (!enabled) return@pointerInput
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
@@ -133,13 +132,13 @@ fun Modifier.playerGesturesV2(
                 }
 
                 when (mode) {
-                    DragMode.Brightness -> onBrightness(-delta.y / size.height * sensitivity)
-                    DragMode.Volume -> onVolume(-delta.y / size.height * sensitivity)
+                    DragMode.Brightness -> onBrightness(-delta.y / size.height)
+                    DragMode.Volume -> onVolume(-delta.y / size.height)
                     DragMode.Seek -> {
                         val dur = duration()
                         val span = if (dur > 0) min(dur, 180_000L) else 180_000L
                         val max = if (dur > 0) (dur - 800L).coerceAtLeast(0L) else Long.MAX_VALUE
-                        seekTarget = (seekBase + (total.x / size.width * span * sensitivity).toLong()).coerceIn(0L, max)
+                        seekTarget = (seekBase + (total.x / size.width * span).toLong()).coerceIn(0L, max)
                         onSeekPreview(seekTarget, seekTarget - seekBase)
                     }
                     DragMode.Pan -> onPan(delta)

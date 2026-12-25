@@ -36,7 +36,6 @@ object Logos {
     private const val UA = "TrovaTV/2.0 (+https://github.com/tomasramsis43-afk/NabdTV)"
     private const val NEG_TTL = 14L * 24 * 3600 * 1000
 
-    @Volatile var enabled = true
     /** Optional TMDB key entered by the user in Settings. Blank = TMDB is never contacted. */
     @Volatile var tmdbKey: () -> String = { "" }
     private var dir: File? = null
@@ -65,7 +64,7 @@ object Logos {
     /** The verified logo file for a title, or null (never throws, never blocks the UI thread). */
     suspend fun get(title: String, kind: Kind, year: Int?): File? {
         val d = dir ?: return null
-        if (!enabled || kind == Kind.Live) return null
+        if (kind == Kind.Live) return null
         val (t, y) = LogoMatch.clean(title)
         if (t.isBlank()) return null
         val yr = year ?: y

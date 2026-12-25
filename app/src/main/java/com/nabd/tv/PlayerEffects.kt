@@ -79,7 +79,7 @@ internal fun PlayerCore.InitialEffects() {
             else -> null
         }
         val saved = runCatching { vprefs.getString(rKey, null) }.getOrNull()
-        ui.aspect = saved?.let { AspectMode.of(it) } ?: legacyMode ?: AspectMode.of(store.defaultAspect)
+        ui.aspect = saved?.let { AspectMode.of(it) } ?: legacyMode ?: AspectMode.Fit
         ui.seekInterval = store.seekInterval
         ui.subOn = store.subEnabled
     }
@@ -92,7 +92,7 @@ internal fun PlayerCore.InitialEffects() {
                     store.subColor,
                     if (store.subBackground) 0xAA000000.toInt() else Color.Transparent.value.toInt(),
                     0,
-                    if (store.subOutline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
+                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                     0xFF000000.toInt(),
                     null
                 )
@@ -396,11 +396,11 @@ internal fun PlayerCore.EngineEffects() {
         val resume = when {
             foPos > 0L -> foPos
             pendingAt >= 0L -> pendingAt
-            mode == PlayMode.Vod && store.rememberPosition &&
+            mode == PlayMode.Vod &&
                 ResumeMode.of(store.resumeMode) == ResumeMode.Always && vm.resumeAt > 5_000L -> vm.resumeAt
             else -> 0L
         }
-        if (foPos < 0L && pendingAt < 0L && mode == PlayMode.Vod && store.rememberPosition &&
+        if (foPos < 0L && pendingAt < 0L && mode == PlayMode.Vod &&
             ResumeMode.of(store.resumeMode) == ResumeMode.Ask && vm.resumeAt > 5_000L
         ) pendingResume = vm.resumeAt
         pendingAt = -1L
@@ -412,7 +412,6 @@ internal fun PlayerCore.EngineEffects() {
         player.setPlaybackSpeed(if (live) 1f else store.defaultSpeed)
         ui.speed = player.playbackParameters.speed
         if (notedFor != ch.url) { vm.noteStart(ch); notedFor = ch.url }
-        if (live) { delay(2_500); vm.prefetchNeighbors() }
     }
 
     // Position, cue, A–B and volume mirror. Runs independently of control visibility.
@@ -467,7 +466,7 @@ internal fun PlayerCore.SessionEffects() {
     DisposableEffect(ch.url, player) {
         val outgoing = ch   // captured now: chRef already points at the next episode when this runs
         onDispose {
-            if (store.rememberPosition && vm.playMode == PlayMode.Vod && ui.duration > 0 && ui.resumeAt <= 0L && ui.error == null)
+            if (vm.playMode == PlayMode.Vod && ui.duration > 0 && ui.resumeAt <= 0L && ui.error == null)
                 vm.saveProgress(outgoing, ui.position, ui.duration)
         }
     }
@@ -475,7 +474,7 @@ internal fun PlayerCore.SessionEffects() {
     LaunchedEffect(ch.url, player) {
         while (true) {
             delay(10_000)
-            if (store.rememberPosition && vm.playMode == PlayMode.Vod && ui.duration > 0 && ui.resumeAt <= 0L && ui.error == null)
+            if (vm.playMode == PlayMode.Vod && ui.duration > 0 && ui.resumeAt <= 0L && ui.error == null)
                 vm.saveProgress(chRef.value, ui.position, ui.duration)
         }
     }

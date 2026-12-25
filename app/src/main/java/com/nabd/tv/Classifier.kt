@@ -73,10 +73,6 @@ object Classifier {
         return spaces.replace(s, " ").trim()
     }
 
-    /** Removes user-defined noisy words from category names. */
-    fun cleanGroup(group: String, filterWords: List<String>): String {
-        var g = group
-        for (w in filterWords) if (w.isNotBlank()) g = g.replace(w, "", ignoreCase = true)
-        return spaces.replace(g, " ").trim().ifEmpty { group }
-    }
+    /** Category name with its spacing tidied up. */
+    fun cleanGroup(group: String): String = spaces.replace(group, " ").trim().ifEmpty { group }
 }

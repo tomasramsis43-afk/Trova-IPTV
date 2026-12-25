@@ -156,12 +156,11 @@ private fun StatusStrip(vm: AppViewModel, d: Device) {
                 MBtn(vm.updateProgress?.let { tr(R.string.update_downloading, it) } ?: tr(R.string.update_now)) { vm.installUpdate() }
             }
         }
-        if (vm.loading || vm.vodLoading || vm.error != null || vm.healthStatus != null) {
+        if (vm.loading || vm.vodLoading || vm.error != null) {
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (vm.loading || vm.vodLoading) Text(tr(R.string.common_loading), color = Accent, fontSize = 12.sp)
                 vm.error?.let { Text(tr(R.string.detail_error, it), color = Danger, fontSize = 12.sp) }
-                vm.healthStatus?.let { Text(tr(R.string.health_status, it), color = Accent, fontSize = 12.sp) }
             }
         }
     }
@@ -182,7 +181,8 @@ private fun AccountPrompt(vm: AppViewModel) {
 private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, inset: Dp = 0.dp) {
     val searching = vm.query.isNotBlank() && (vm.tab == Tab.Home || vm.tab == Tab.Guide || vm.tab == Tab.Recordings)
     val edge = edgePad(d)
-    val key = if (searching) "search" else vm.tab.name
+    val library = inset > 0.dp && vm.tab in MoreTabs          // the side menu has one entry for both
+    val key = if (searching) "search" else if (library) "library" else vm.tab.name
     AnimatedContent(
         targetState = key,
         modifier = modifier,
@@ -201,6 +201,7 @@ private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, i
                 Box(Modifier.fillMaxSize().padding(start = inset + edge.start, end = edge.end, top = barH + 6.dp)) {
                     when (k) {
                         "search" -> SearchResults(vm, d)
+                        "library" -> LibraryTab(vm)
                         Tab.Guide.name -> GuideTab(vm)
                         Tab.Recordings.name -> RecordingsTab(vm)
                         Tab.Downloads.name -> DownloadsTab(vm)
@@ -247,8 +248,8 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
     val reduceMotion = remember {
         runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
-    LaunchedEffect(vm.heroRotate, featured, d.tv, reduceMotion) {
-        if (!vm.heroRotate || reduceMotion || featured.size < 2) return@LaunchedEffect
+    LaunchedEffect(featured, d.tv, reduceMotion) {
+        if (reduceMotion || featured.size < 2) return@LaunchedEffect
         while (true) {
             delay(1000)
             val now = System.currentTimeMillis()

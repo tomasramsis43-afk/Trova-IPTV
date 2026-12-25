@@ -10,17 +10,15 @@ import androidx.compose.ui.input.key.*
 
 /** TV remote / hardware keys while the player is on screen. Returns true when the key was consumed. */
 internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
-        // Back with a popup menu open is handled right here (the key itself), not only through the activity's back dispatcher,
-        // so it closes the menu whichever element has the focus.
-        if (ev.key == Key.Back && popup != null) {
-            if (ev.type == KeyEventType.KeyDown) {
-                if (popupSub != null) popupSub = null else popup = null
-                runCatching { timelineFocus.requestFocus() }
-            }
+        // Back is sent to the back handlers from the key itself. Left alone, Compose uses the first press to move the focus
+        // from the focused button out to the player and swallows it: the controls stayed up and no arrow reached them.
+        if (ev.key == Key.Back) {
+            val dispatcher = (act as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher ?: return false
+            if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.repeatCount == 0) dispatcher.onBackPressed()
             return true
         }
+        if (ev.key == Key.Escape) return ev.type == KeyEventType.KeyDown   // the activity turns its release into Back
         if (ev.type != KeyEventType.KeyDown) return false
-        if (ev.key == Key.Back) return false
         if (ui.panel || ui.resumeAt > 0 || ui.error != null || ui.ended || ui.nextEp != null) return false
 
         when (ev.key) {
@@ -60,16 +58,12 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
             return false
         }
 
-        // Up / Down: channels in live (or the action the viewer chose in Settings).
+        // Up / Down: channels in live TV, volume otherwise.
         fun upDown(dir: Int) {
-            when (if (live && !store.tvUpDownChosen) UpDownAction.Channels else UpDownAction.of(store.tvUpDown)) {
-                UpDownAction.Volume -> {
-                    am.stepVolume(dir > 0)
-                    ui.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    hud("🔊 ${ui.volume}/${ui.volumeMax}")
-                }
-                UpDownAction.Menu -> openMenu()
-                UpDownAction.Channels -> if (vm.hasNeighbor(dir)) vm.playNeighbor(dir) else Unit
+            if (live) { if (vm.hasNeighbor(dir)) vm.playNeighbor(dir) } else {
+                am.stepVolume(dir > 0)
+                ui.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                hud("🔊 ${ui.volume}/${ui.volumeMax}")
             }
             ui.ping++
         }
@@ -92,6 +86,15 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
                 Key.DirectionRight -> { openMenu(); return true }
                 else -> {}
             }
+        }
+
+        // Controls on screen but none of them focused: the first press puts the focus back on them.
+        if (ui.overlay && dev.tv && rt.rootFocused && ev.key in setOf(
+                Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter)
+        ) {
+            runCatching { if (!live && ui.duration > 0) timelineFocus.requestFocus() else playFocus.requestFocus() }
+            ui.ping++
+            return true
         }
 
         // With controls visible, arrows move focus between focusable buttons / the timeline.

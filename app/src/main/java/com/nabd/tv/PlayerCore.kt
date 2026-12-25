@@ -41,6 +41,8 @@ internal class PlayerRuntime {
     var notedFor by mutableStateOf("")
     var startedAt by mutableLongStateOf(0L)
     val rootFocus = FocusRequester()
+    /** The player itself has the focus, none of its buttons. Read only while handling a key. */
+    var rootFocused = false
     val playFocus = FocusRequester()
     val timelineFocus = FocusRequester()
     val nextFocus = FocusRequester()
@@ -194,7 +196,6 @@ internal class PlayerCore(
     fun applyExternalSubtitle(copied: ExternalSubtitle) {
         val res = SubtitleFiles.load(copied)
         store.setExternalSubtitle(chRef.value.url, copied)
-        store.subEncoding = "auto"
         ui.extSub = copied
         ui.extCues = res.cues
         ui.extCharset = res.charset

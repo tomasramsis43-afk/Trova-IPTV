@@ -154,28 +154,6 @@ internal suspend fun AppViewModel.loadFranchise(c: Channel) {
     }
 }
 
-/** Shows which artwork/metadata fields the provider really sends for one movie and one series (no credentials are shown). */
-fun AppViewModel.providerCheck() {
-    viewModelScope.launch {
-        fun mark(b: Boolean) = if (b) "✓" else "✗"
-        val lines = ArrayList<String>()
-        suspend fun check(c: Channel?, k: Kind, label: String) {
-            if (c == null) { lines += tx(R.string.prov_none, label); return }
-            val i = runCatching { repo.vodInfo(c, k) }.getOrNull()
-            lines += "$label: ${c.name.take(28)}"
-            lines += tx(R.string.prov_fields, mark(!i?.poster.isNullOrBlank()), mark(!i?.backdrop.isNullOrBlank()), mark(!i?.trailer.isNullOrBlank()),
-                mark(!i?.cast.isNullOrBlank()), mark(!i?.plot.isNullOrBlank()))
-            if (k == Kind.Series) {
-                val eps = runCatching { repo.loadEpisodes(c.url.removePrefix("series:").toInt()) }.getOrDefault(emptyList())
-                lines += tx(R.string.prov_eps, eps.size, eps.count { !it.image.isNullOrBlank() })
-            }
-        }
-        check(movieList.firstOrNull(), Kind.Movie, tx(R.string.detail_type_movie))
-        check(seriesList.firstOrNull { it.url.startsWith("series:") }, Kind.Series, tx(R.string.detail_type_series))
-        menu = MenuRequest(tx(R.string.prov_check_title), lines.map { it to {} })
-    }
-}
-
 fun AppViewModel.closeDetail() {
     val prev = if (detailStack.isEmpty()) null else detailStack.removeAt(detailStack.size - 1)
     if (prev != null) { showDetail(prev, push = false); return }   // back to the title you came from
@@ -203,38 +181,5 @@ fun AppViewModel.open(c: Channel) {
         Kind.Live -> play(c)
         Kind.Series -> if (c.url.startsWith("series:")) openDetail(c) else play(c)
         Kind.Movie -> openDetail(c)
-    }
-}
-
-/** Starts the device-code link: shows the code on screen and waits for approval on trakt.tv/activate. */
-fun AppViewModel.traktLink() {
-    traktJob?.cancel()
-    traktJob = viewModelScope.launch {
-        try {
-            val dc = Trakt.deviceCode(repo.http, store)
-            menu = MenuRequest(tx(R.string.trakt_code, dc.url, dc.userCode), listOf(tx(R.string.dlg_cancel) to { traktJob?.cancel() }))
-            val ok = Trakt.awaitAuthorization(repo.http, store, dc)
-            menu = null
-            say(if (ok) tx(R.string.trakt_linked) else tx(R.string.trakt_not_linked))
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            menu = null; throw e
-        } catch (e: Exception) { menu = null; say(e.message ?: tx(R.string.trakt_conn_failed)) }
-        bump()
-    }
-}
-
-fun AppViewModel.traktUnlink() { Trakt.unlink(store); say(tx(R.string.trakt_unlinked)); bump() }
-
-/** Called once when a movie / episode is finished: marks it watched on Trakt (silently ignored on failure). */
-internal fun AppViewModel.traktMarkWatched(c: Channel) {
-    if (!Trakt.linked(store)) return
-    val now = System.currentTimeMillis()
-    viewModelScope.launch(Dispatchers.IO) {
-        runCatching {
-            val ep = episodes.firstOrNull { it.url == c.url }
-            val show = detail?.name
-            if (ep != null && show != null) Trakt.markEpisode(repo.http, store, show, ep.season, ep.num, now)
-            else if (kindOf(c) == Kind.Movie) Trakt.markMovie(repo.http, store, c.name, now)
-        }
     }
 }
