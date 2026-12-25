@@ -7,13 +7,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,16 +15,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 
@@ -39,17 +29,6 @@ fun Context.findActivity(): Activity? {
     var c: Context = this
     while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
     return null
-}
-
-/**
- * Smart aspect: fill the screen only when that crops little (<= 15 %), otherwise keep the full picture.
- * Avoids both permanent black bars on near-matching screens and cut-off heads on mismatched ones.
- */
-fun smartMode(videoAr: Float, w: Int, h: Int): Int {
-    if (videoAr <= 0f || w <= 0 || h <= 0) return AspectRatioFrameLayout.RESIZE_MODE_FIT
-    val s = w.toFloat() / h
-    val crop = 1f - minOf(videoAr, s) / maxOf(videoAr, s)
-    return if (crop <= 0.15f) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
 }
 
 /** Pending "go back N seconds" request that is applied once an HLS (seekable) stream is ready. */

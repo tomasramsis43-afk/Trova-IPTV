@@ -40,7 +40,6 @@ data class AniIntro(val startMs: Long, val endMs: Long, val kind: SkipKind = Ski
  * 2. AniSkip (community timestamps, no key) returns the opening / recap / ending windows for that MAL id + episode number.
  *
  * Everything is cached (memory + SharedPreferences) and every failure returns an empty list, so playback is never affected.
- * A manually saved intro end (Store.introEnd) still takes priority in the player.
  */
 object AniSkip {
     private const val UA = "TrovaTV v2"

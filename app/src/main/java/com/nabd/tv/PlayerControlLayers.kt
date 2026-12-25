@@ -37,17 +37,16 @@ internal fun BoxScope.PlayerControlLayers(
     playFocus: FocusRequester,
     popupState: MutableState<PopupKind?>,
     popupSubState: MutableState<String?>,
-    openSheet: (PlayerTab) -> Unit,
 ) {
     val ch = chRef.value
     var popup by popupState
     var popupSub by popupSubState
     // One look for everything that is playing; nothing else may be open over the video.
-    val shown = ui.overlay && !ui.locked && !vm.inPip && ui.sheet == null && ui.error == null && ui.resumeAt <= 0L
+    val shown = ui.overlay && !ui.locked && !vm.inPip && ui.error == null && ui.resumeAt <= 0L
     fun togglePopup(k: PopupKind) { popupSub = null; popup = if (popup == k) null else k }
 
     // Movies, episodes, catch-up and recordings.
-    if (shown && !live && !ui.showJump && ui.nextEp == null && !ui.ended) {
+    if (shown && !live && ui.nextEp == null && !ui.ended) {
         val ep = if (seriesKey != null) vm.episodes.firstOrNull { it.url == ch.url } else null
         val epLine = ep?.let { S(R.string.player_season_ep, it.season, it.num) }
         val video = player.videoFormat?.let { "${it.width}×${it.height}" }
@@ -69,8 +68,8 @@ internal fun BoxScope.PlayerControlLayers(
     }
 
     // Movies / series: time left (counting down) while the controls are hidden.
-    if (vod && !ui.overlay && !vm.inPip && ui.sheet == null && ui.error == null && ui.resumeAt <= 0L &&
-        !ui.showJump && ui.nextEp == null && !ui.ended && ui.duration > 0L
+    if (vod && !ui.overlay && !vm.inPip && ui.error == null && ui.resumeAt <= 0L &&
+        ui.nextEp == null && !ui.ended && ui.duration > 0L
     ) {
         VodMiniBar(ui.position, ui.duration, dev.tv)
     }
@@ -93,8 +92,8 @@ internal fun BoxScope.PlayerControlLayers(
             onRewind = { rewindLive(vm, player, chRef.value.url, ui.seekInterval); ui.ping++ },
             onLiveEdge = { player.seekToDefaultPosition(); ui.ping++ },
             onChannels = { actions.openChannels() },
-            onSubs = { if (dev.tv) togglePopup(PopupKind.Subs) else openSheet(PlayerTab.Subtitles) },
-            onSettings = { if (dev.tv) togglePopup(PopupKind.Settings) else openSheet(PlayerTab.Playback) },
+            onSubs = { togglePopup(PopupKind.Subs) },
+            onSettings = { togglePopup(PopupKind.Settings) },
             onPip = { actions.enterPip() }, onLock = { actions.toggleLock() },
             onInteract = actions.interact,
             number = chRef.value.number,
@@ -111,10 +110,9 @@ internal fun BoxScope.PlayerControlLayers(
     }
 
     // The small menus of both bars.
-    if (shown && !ui.showJump && ui.nextEp == null && !ui.ended) popup?.let { k ->
+    if (shown && ui.nextEp == null && !ui.ended) popup?.let { k ->
         PlayerPopup(
             kind = k, sub = popupSub, onSub = { popupSub = it }, onClose = { popup = null; popupSub = null },
-            onMore = { tab -> popup = null; popupSub = null; openSheet(tab) },
             hasEpisodes = vm.episodes.any { it.url == ch.url },
             ui = ui, store = store, vm = vm, actions = actions, player = player, live = live, ch = ch
         )

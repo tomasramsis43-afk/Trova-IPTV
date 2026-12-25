@@ -9,38 +9,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
-/** The video surface: gestures, zoom / pan / rotation and the Media3 view. */
+/** The video surface: gestures, pinch zoom / pan and the Media3 view. */
 @Composable
 internal fun PlayerCore.VideoLayer() {
-        // Video layer: gestures + zoom/pan/rotation transform. No UI state is read as a key here.
-        val rotationScale = if (ui.rotation % 180 != 0 && ui.surfaceW > 0 && ui.surfaceH > 0)
-            minOf(ui.surfaceW, ui.surfaceH).toFloat() / maxOf(ui.surfaceW, ui.surfaceH) else 1f
+        // Video layer: gestures + zoom/pan transform. No UI state is read as a key here.
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = ui.zoom * rotationScale
-                    scaleY = ui.zoom * rotationScale
+                    scaleX = ui.zoom
+                    scaleY = ui.zoom
                     translationX = ui.panX
                     translationY = ui.panY
-                    rotationZ = ui.rotation.toFloat()
                 }
                 .then(
                     if (!ui.locked && !vm.inPip && store.gesturesEnabled) {
                         Modifier.playerGesturesV2(
                             key = listOf(ch.url, epoch, ui.aspect, live),
                             enabled = true,
-                            seekEnabled = store.gestureSeek,
-                            brightnessEnabled = store.gestureBrightness,
-                            volumeEnabled = store.gestureVolume,
-                            doubleTapEnabled = store.gestureDoubleTap,
-                            pinchEnabled = store.gesturePinch,
-                            panEnabled = store.gesturePan,
                             sensitivity = store.gestureSensitivity,
                             canSeek = { player.isCurrentMediaItemSeekable || player.duration > 0 },
                             duration = { ui.duration },
@@ -51,7 +41,7 @@ internal fun PlayerCore.VideoLayer() {
                                 if (zone == 0) actions.togglePlay()
                                 else actions.seekBy(zone * ui.seekInterval * 1_000L)
                             },
-                            onLongPress = { openSheet(PlayerTab.Playback) },
+                            onLongPress = { openMenu() },
                             onSeekStart = {
                                 feedback.kind = GestureKind.Seek
                                 feedback.seekTarget = player.currentPosition
@@ -106,39 +96,23 @@ internal fun PlayerCore.VideoLayer() {
                     }
                 )
         ) {
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { ui.surfaceW = it.width; ui.surfaceH = it.height }
-            ) {
-                val forced = ui.aspect.forcedRatio
-                var boxW = maxWidth
-                var boxH = maxHeight
-                if (forced != null) {
-                    if (boxW / boxH > forced) boxW = boxH * forced else boxH = boxW / forced
-                }
-                val resizeMode = when {
-                    forced != null -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    ui.aspect == AspectMode.Smart -> smartMode(ui.videoAr, ui.surfaceW, ui.surfaceH)
-                    else -> ui.aspect.resizeMode
-                }
-                AndroidView(
-                    modifier = Modifier.size(boxW, boxH),
-                    factory = { c ->
-                        PlayerView(c).apply {
-                            useController = false
-                            this.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            this.player = player
-                            view = this
-                        }
-                    },
-                    update = {
-                        it.player = player
-                        it.useController = false
-                        it.resizeMode = resizeMode
-                        view = it
+            val resizeMode = ui.aspect.resizeMode
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { c ->
+                    PlayerView(c).apply {
+                        useController = false
+                        this.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        this.player = player
+                        view = this
                     }
-                )
-            }
+                },
+                update = {
+                    it.player = player
+                    it.useController = false
+                    it.resizeMode = resizeMode
+                    view = it
+                }
+            )
         }
 }

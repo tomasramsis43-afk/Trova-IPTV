@@ -21,11 +21,7 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
         }
         if (ev.type != KeyEventType.KeyDown) return false
         if (ev.key == Key.Back) return false
-        // Settings sheet open but the focus slipped out of it: the first arrow / OK brings the focus back into the sheet.
-        if (ui.sheet != null && !ui.sheetFocused && ev.key in setOf(
-                Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter)
-        ) { ui.sheetRefocus++; return true }
-        if (ui.sheet != null || ui.panel || ui.showJump || ui.resumeAt > 0 || ui.error != null || ui.ended || ui.nextEp != null) return false
+        if (ui.panel || ui.resumeAt > 0 || ui.error != null || ui.ended || ui.nextEp != null) return false
 
         when (ev.key) {
             Key.MediaPlayPause -> { actions.togglePlay(); return true }
@@ -72,7 +68,7 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
                     ui.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
                     hud("🔊 ${ui.volume}/${ui.volumeMax}")
                 }
-                UpDownAction.Menu -> openSheet(PlayerTab.Playback)
+                UpDownAction.Menu -> openMenu()
                 UpDownAction.Channels -> if (vm.hasNeighbor(dir)) vm.playNeighbor(dir) else Unit
             }
             ui.ping++
@@ -93,7 +89,7 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
             if (!ui.overlay) when (ev.key) {
                 Key.DirectionCenter, Key.Enter -> { if (showSkip) doSkip() else ui.overlay = true; ui.ping++; return true }
                 Key.DirectionLeft -> { ui.panel = true; ui.ping++; return true }
-                Key.DirectionRight -> { openSheet(PlayerTab.Playback); return true }
+                Key.DirectionRight -> { openMenu(); return true }
                 else -> {}
             }
         }
@@ -140,7 +136,7 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
                 else actions.togglePlay()
                 true
             }
-            Key.Menu, Key.Info, Key.M -> { openSheet(PlayerTab.Playback); true }
+            Key.Menu, Key.Info, Key.M -> { openMenu(); true }
             Key.ChannelUp -> { if (vm.zapEnabled) { vm.zap(1); true } else false }
             Key.ChannelDown -> { if (vm.zapEnabled) { vm.zap(-1); true } else false }
             else -> false

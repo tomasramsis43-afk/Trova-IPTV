@@ -7,7 +7,6 @@ package com.nabd.tv
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.annotation.StringRes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,20 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
-
-/** Tabs of the in-player settings panel. */
-enum class PlayerTab(@StringRes val labelRes: Int) {
-    Playback(R.string.a_0ee01a2d),
-    Episodes(R.string.a_daa79e1c),
-    Audio(R.string.a_beb4436d),
-    Subtitles(R.string.a_5eae4421),
-    Display(R.string.a_80e8bb66),
-    Gestures(R.string.a_3b703102),
-    Info(R.string.a_a60aac04);
-
-    val label: String get() = S(labelRes)
-
-}
 
 /** Everything the player HUD needs, kept in one observable holder so the video surface never recomposes. */
 class PlayerUiState {
@@ -68,31 +52,19 @@ class PlayerUiState {
     var zoom by mutableFloatStateOf(1f)
     var panX by mutableFloatStateOf(0f)
     var panY by mutableFloatStateOf(0f)
-    var rotation by mutableIntStateOf(0)
 
     var locked by mutableStateOf(false)
     var lockHint by mutableStateOf(false)
     var overlay by mutableStateOf(true)
     var ping by mutableIntStateOf(0)
 
-    var sheet by mutableStateOf<PlayerTab?>(null)
-    var sheetRev by mutableIntStateOf(0)
-    /** True while the remote's focus is inside the settings sheet; [sheetRefocus] asks the sheet to take it back. */
-    var sheetFocused by mutableStateOf(false)
-    var sheetRefocus by mutableIntStateOf(0)
     var panel by mutableStateOf(false)
-    var stats by mutableStateOf(false)
-    var infoText by mutableStateOf("")
     var status by mutableStateOf("")
     var error by mutableStateOf<String?>(null)
     var errorDetail by mutableStateOf("")
 
-    var abStart by mutableLongStateOf(-1L)
-    var abEnd by mutableLongStateOf(-1L)
-    var loop by mutableStateOf(false)
     var sleepEnd by mutableStateOf(false)
     var resumeAt by mutableLongStateOf(-1L)
-    var showJump by mutableStateOf(false)
     var nextEp by mutableStateOf<Episode?>(null)
     var ended by mutableStateOf(false)
     var digits by mutableStateOf("")
@@ -121,9 +93,6 @@ class PlayerUiState {
 
     var videoW by mutableIntStateOf(0)
     var videoH by mutableIntStateOf(0)
-    var videoAr by mutableFloatStateOf(0f)
-    var surfaceW by mutableIntStateOf(0)
-    var surfaceH by mutableIntStateOf(0)
 
     var seekInterval by mutableIntStateOf(10)
 }
@@ -133,53 +102,33 @@ class PlayerActions(
     val togglePlay: () -> Unit,
     val play: () -> Unit,
     val pause: () -> Unit,
-    val stopPlayback: () -> Unit,
     val seekBy: (Long) -> Unit,
     val seekTo: (Long) -> Unit,
     val restart: () -> Unit,
-    val jumpTo: (Long) -> Unit,
     val nextVideo: () -> Unit,
     val prevVideo: () -> Unit,
     val nextEpisode: () -> Unit,
     val prevEpisode: () -> Unit,
     val setSpeed: (Float) -> Unit,
     val setAspect: (AspectMode) -> Unit,
-    val zoomBy: (Float) -> Unit,
-    val resetZoom: () -> Unit,
-    val rotate: () -> Unit,
-    val resetTransform: () -> Unit,
-    val setLoop: (Boolean) -> Unit,
-    val setPointA: () -> Unit,
-    val setPointB: () -> Unit,
-    val clearAb: () -> Unit,
     val setSleep: (Int) -> Unit,
     val setSleepEnd: () -> Unit,
     val cancelSleep: () -> Unit,
     val toggleLock: () -> Unit,
     val enterPip: () -> Unit,
-    val hideControls: () -> Unit,
     val openChannels: () -> Unit,
     val loadSubtitle: () -> Unit,
     val removeSubtitle: () -> Unit,
     val selectSubtitle: (Int) -> Unit,
-    val setSubtitleEncoding: (String) -> Unit,
     val setSubtitleDelay: (Int) -> Unit,
     val setSubtitlesEnabled: (Boolean) -> Unit,
     val setAudioTrack: (PlayerTrack) -> Unit,
     val clearAudioOverride: () -> Unit,
-    val setAudioDelay: (Int) -> Unit,
-    val adjustBrightness: (Float) -> Unit,
-    val resetBrightness: () -> Unit,
-    val setVolumePercent: (Float) -> Unit,
-    val adjustVolume: (Boolean) -> Unit,
-    val toggleMute: () -> Unit,
     val toggleAudioBoost: () -> Unit,
     val toggleNightAudio: () -> Unit,
-    val recreatePlayer: () -> Unit,
     val retry: () -> Unit,
     val openExternal: () -> Unit,
     val interact: () -> Unit,
-    val changed: () -> Unit,
     val useSubtitle: (ExternalSubtitle) -> Unit = {}
 )
 
@@ -433,18 +382,6 @@ fun PlayerTimeline(
                     Box(Modifier.fillMaxWidth(bufferFrac).height(barH).clip(RoundedCornerShape(6.dp)).background(Color(0x66FFFFFF)))
                     Box(Modifier.fillMaxWidth(frac).height(barH).clip(RoundedCornerShape(6.dp)).background(Accent))
 
-                    // A-B repeat region
-                    if (ui.abStart >= 0 && ui.abEnd > ui.abStart && duration > 0) {
-                        val a = (ui.abStart.toFloat() / duration).coerceIn(0f, 1f)
-                        val b = (ui.abEnd.toFloat() / duration).coerceIn(0f, 1f)
-                        Box(
-                            Modifier.offset(x = maxWidth * a).width(maxWidth * (b - a)).height(barH)
-                                .background(Color(0x66FFD54F))
-                        )
-                        Box(Modifier.offset(x = maxWidth * a).size(8.dp).clip(CircleShape).background(Color(0xFFFFD54F)))
-                        Box(Modifier.offset(x = maxWidth * b - 8.dp).size(8.dp).clip(CircleShape).background(Color(0xFFFFD54F)))
-                    }
-
                     if (tv || focused || dragPos != null) {
                         val knob = if (tv && !focused) 12.dp else 18.dp
                         Box(
@@ -509,7 +446,7 @@ fun GestureHud(feedback: GestureFeedback, modifier: Modifier = Modifier) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Resume / error / jump                                              */
+/* Resume / error                                                     */
 /* ------------------------------------------------------------------ */
 
 @Composable
@@ -564,61 +501,6 @@ fun PlayerErrorCard(
                 PlayerButton(S(R.string.a_a8bdc009)) { onExit() }
             }
         }
-    }
-}
-
-/** TV-friendly timestamp picker: D-pad changes hours/minutes/seconds, OK repeats the action. */
-@Composable
-fun TimeJumpDialog(current: Long, duration: Long, onJump: (Long) -> Unit, onDismiss: () -> Unit) {
-    var h by remember { mutableIntStateOf((current / 3_600_000L).toInt()) }
-    var m by remember { mutableIntStateOf(((current / 60_000L) % 60).toInt()) }
-    var sec by remember { mutableIntStateOf(((current / 1000L) % 60).toInt()) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.focusWhenReady() }
-    val total = ((h * 3600L + m * 60L + sec) * 1000L).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
-
-    fun shift(unit: Int, delta: Int) {
-        when (unit) {
-            0 -> h = (h + delta).coerceIn(0, 23)
-            1 -> m = (m + delta).coerceIn(0, 59)
-            else -> sec = (sec + delta).coerceIn(0, 59)
-        }
-    }
-
-    Box(Modifier.fillMaxSize().background(Color(0xAA000000)).clickable { onDismiss() }, contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 520.dp).background(OverlayPanel, RoundedCornerShape(20.dp))
-                .border(1.dp, OverlayLine, RoundedCornerShape(20.dp)).padding(24.dp)
-                .clickable(enabled = false) {},
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(S(R.string.a_3c6411ea), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TimeColumn(S(R.string.a_62c3bc6f), h) { shift(0, it) }
-                Text(":", color = Color.White, fontSize = 28.sp)
-                TimeColumn(S(R.string.a_a674ce42), m) { shift(1, it) }
-                Text(":", color = Color.White, fontSize = 28.sp)
-                TimeColumn(S(R.string.a_6588387b), sec) { shift(2, it) }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(S(R.string.x_required_time, fmtTime(total)), color = Accent, fontSize = 14.sp)
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PlayerButton(S(R.string.a_ca9c7ff5), focusRequester = focus) { onJump(total); onDismiss() }
-                PlayerButton(S(R.string.a_e776b020)) { onDismiss() }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimeColumn(label: String, value: Int, onDelta: (Int) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        PlayerButton("＋") { onDelta(1) }
-        Text("%02d".format(value), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
-        PlayerButton("－") { onDelta(-1) }
-        Text(label, color = OverlayTextMuted, fontSize = 12.sp)
     }
 }
 

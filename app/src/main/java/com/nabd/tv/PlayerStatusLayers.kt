@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 
-/** Small layers over the video: lock, digit entry, skip button, gesture HUD, spinner, stats. */
+/** Small layers over the video: lock, digit entry, skip button, gesture HUD, spinner. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun BoxScope.PlayerStatusLayers(
@@ -53,7 +53,7 @@ internal fun BoxScope.PlayerStatusLayers(
         }
     }
 
-    if (ui.zapBanner && !vm.inPip && !ui.overlay && !ui.locked && ui.sheet == null && ui.error == null) {
+    if (ui.zapBanner && !vm.inPip && !ui.overlay && !ui.locked && ui.error == null) {
         vm.current?.let { c ->
             val (now, next) = vm.nowNext(c)
             Row(
@@ -121,14 +121,6 @@ internal fun BoxScope.PlayerStatusLayers(
             ui.status, color = Color.White, fontSize = 14.sp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 90.dp)
                 .background(Color(0xAA000000), RoundedCornerShape(8.dp)).padding(12.dp)
-        )
-    }
-
-    if (ui.stats && !vm.inPip) {
-        Text(
-            ui.infoText, fontSize = 12.sp, color = Accent,
-            modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
-                .background(Color(0xAA000000), RoundedCornerShape(8.dp)).padding(8.dp)
         )
     }
 }

@@ -68,12 +68,3 @@ object SubtitleFiles {
 }
 
 data class SubtitleParseResult(val cues: List<SubCue>, val charset: String, val error: String?)
-
-/** Subtitle colours offered by the player (ARGB). */
-val SUBTITLE_COLORS = listOf(
-    S(R.string.a_ec42045b) to 0xFFFFFFFF.toInt(),
-    S(R.string.a_62b07216) to 0xFFFFE066.toInt(),
-    S(R.string.a_567fd777) to 0xFF7FE3FF.toInt(),
-    S(R.string.a_a6b07639) to 0xFF9CFF9C.toInt(),
-    S(R.string.a_836d81cd) to 0xFFFFB3D9.toInt()
-)

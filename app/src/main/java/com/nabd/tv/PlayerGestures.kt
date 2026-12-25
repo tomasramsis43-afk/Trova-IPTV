@@ -40,7 +40,7 @@ class GestureFeedback {
 enum class GestureKind { None, Brightness, Volume, Seek, Zoom, Pan }
 
 /**
- * Player touch gestures, all configurable:
+ * Player touch gestures (one switch in Settings turns them all on or off):
  *  - tap = show/hide controls, long press = player menu
  *  - double tap left / right = seek, centre = play/pause
  *  - vertical drag on the left = brightness, on the right = volume
@@ -52,12 +52,6 @@ enum class GestureKind { None, Brightness, Volume, Seek, Zoom, Pan }
 fun Modifier.playerGesturesV2(
     key: Any?,
     enabled: Boolean,
-    seekEnabled: Boolean,
-    brightnessEnabled: Boolean,
-    volumeEnabled: Boolean,
-    doubleTapEnabled: Boolean,
-    pinchEnabled: Boolean,
-    panEnabled: Boolean,
     sensitivity: Float,
     canSeek: () -> Boolean,
     duration: () -> Long,
@@ -75,12 +69,11 @@ fun Modifier.playerGesturesV2(
     onPan: (Offset) -> Unit,
     onGestureEnd: () -> Unit
 ): Modifier = this
-    .pointerInput(key, enabled, seekEnabled, brightnessEnabled, volumeEnabled, doubleTapEnabled) {
+    .pointerInput(key, enabled) {
         if (!enabled) return@pointerInput
         detectTapGestures(
             onTap = { onTap() },
             onDoubleTap = { o ->
-                if (!doubleTapEnabled) return@detectTapGestures
                 val zone = when {
                     o.x < size.width * 0.35f -> -1
                     o.x > size.width * 0.65f -> 1
@@ -91,7 +84,7 @@ fun Modifier.playerGesturesV2(
             onLongPress = { onLongPress() }
         )
     }
-    .pointerInput(key, enabled, seekEnabled, brightnessEnabled, volumeEnabled, pinchEnabled, panEnabled, sensitivity) {
+    .pointerInput(key, enabled, sensitivity) {
         if (!enabled) return@pointerInput
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
@@ -109,15 +102,11 @@ fun Modifier.playerGesturesV2(
 
                 if (pressed.size >= 2) {
                     multiSeen = true
-                    if (pinchEnabled) {
-                        if (mode == DragMode.None) {
-                            mode = DragMode.Zoom
-                        }
-                        val z = event.calculateZoom()
-                        val p = event.calculatePan()
-                        onZoom(if (z.isFinite() && z > 0f) z else 1f, p)
-                        event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
-                    }
+                    if (mode == DragMode.None) mode = DragMode.Zoom
+                    val z = event.calculateZoom()
+                    val p = event.calculatePan()
+                    onZoom(if (z.isFinite() && z > 0f) z else 1f, p)
+                    event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
                     continue
                 }
                 if (multiSeen) continue   // keep zooming until all fingers are lifted
@@ -129,11 +118,11 @@ fun Modifier.playerGesturesV2(
                 if (mode == DragMode.None && total.getDistance() > slop) {
                     startX = change.position.x - total.x
                     mode = when {
-                        panEnabled && zoomed() -> DragMode.Pan
+                        zoomed() -> DragMode.Pan
                         abs(total.x) > abs(total.y) * 1.15f ->
-                            if (seekEnabled && canSeek()) DragMode.Seek else DragMode.Ignore
-                        brightnessEnabled && startX < size.width * 0.37f -> DragMode.Brightness
-                        volumeEnabled && startX > size.width * 0.63f -> DragMode.Volume
+                            if (canSeek()) DragMode.Seek else DragMode.Ignore
+                        startX < size.width * 0.37f -> DragMode.Brightness
+                        startX > size.width * 0.63f -> DragMode.Volume
                         else -> DragMode.Ignore
                     }
                     if (mode == DragMode.Seek) {

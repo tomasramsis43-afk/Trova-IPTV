@@ -511,6 +511,12 @@ private fun DisplayPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
                 "${p.label} — ${p.detail}" to { upd { s.bufferProfile = p.name } }
             })
         }
+        Row2(S(R.string.ts_read_mode), S(if (s.tsStandard) R.string.ts_read_standard else R.string.ts_read_fast)) {
+            vm.menu = MenuRequest(S(R.string.ts_read_mode), listOf(false, true).map { std ->
+                S(if (std) R.string.ts_read_standard else R.string.ts_read_fast) to { upd { s.tsStandard = std } }
+            })
+        }
+        Note(S(R.string.ts_read_detail))
     }
     Note(S(R.string.a_56e719f3))
 }
@@ -612,7 +618,6 @@ private fun PlaybackPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) 
         Toggle(S(R.string.a_954384b8), s.autoNext) { upd { s.autoNext = it } }
         Toggle(S(R.string.auto_skip_intro), s.autoSkip) { upd { s.autoSkip = it } }
         Toggle(S(R.string.auto_skip_credits), s.autoSkipCredits) { upd { s.autoSkipCredits = it } }
-        Toggle(S(R.string.a_add97070), s.loopByDefault) { upd { s.loopByDefault = it } }
         Toggle(S(R.string.a_02217646), s.prefetchNext) { upd { s.prefetchNext = it } }
     }
 }
