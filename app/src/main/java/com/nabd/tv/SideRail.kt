@@ -43,6 +43,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,13 +70,13 @@ private fun tabIcon(t: Tab): Ic = when (t) {
 
 /**
  * Optional TV navigation on the start edge instead of the tab bar on top: glass capsules of icons, the Google account and search above, the sections in
- * the middle, refresh and settings below. Recordings and downloads share one entry (see [LibraryTab]). It never opens or covers
- * the page. The remote gets onto it only with the arrow; focus that lands here by itself, after a card was removed or a dialog closed, is sent back to the page ([enterPage] is the fallback for pages without cards). The arrow towards the page, Back and
+ * the middle, refresh and settings below. Recordings and downloads share one entry (see [LibraryTab]). It never covers
+ * the page. When [tucked] it waits outside the edge and slides in while the viewer is on it ([onOpen]). The remote gets onto it only with the arrow; focus that lands here by itself, after a card was removed or a dialog closed, is sent back to the page ([enterPage] is the fallback for pages without cards). The arrow towards the page, Back and
  * choosing an entry leave it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, enterPage: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, enterPage: () -> Unit, modifier: Modifier = Modifier, tucked: Boolean = false, onOpen: (Boolean) -> Unit = {}) {
     val tabs = visibleTabs(vm).filter { it !in MoreTabs }
     val reqs = remember { Tab.entries.associateWith { FocusRequester() } }
     val libraryReq = remember { FocusRequester() }
@@ -93,6 +97,9 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
     }
     BackHandler(enabled = hasFocus && askedFor) { askedFor = false }
     val leave = { askedFor = false }            // the effect above then moves the remote to the page
+    val open = hasFocus && askedFor
+    LaunchedEffect(open) { onOpen(open) }
+    val out by animateDpAsState(if (tucked && !open) RAIL_W else 0.dp, tween(180), label = "railOut")
     // Full-size buttons; only when every entry is on and the screen is short do they shrink, just enough to fit.
     val profiles = vm.profileList.size > 1
     val entries = tabs.size + 4 + (if (profiles) 1 else 0) + (if (vm.account != null) 1 else 0)
@@ -100,7 +107,7 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
     val item = ((LocalDevice.current.heightDp - spare) / entries.toFloat()).coerceIn(30f, 40f).dp
     Box(modifier) {
         Column(
-            Modifier.width(RAIL_W).fillMaxHeight()
+            Modifier.offset { IntOffset(-out.roundToPx(), 0) }.width(RAIL_W).fillMaxHeight()
                 .background(if (overArt) Color.Transparent else Bg)
                 .onFocusChanged {
                     if (it.hasFocus && !hasFocus) askedFor = FocusRules.menuAskedFor(vm.lastKey, android.os.SystemClock.uptimeMillis() - vm.lastKeyAt, rtl)

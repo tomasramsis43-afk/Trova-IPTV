@@ -52,6 +52,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,6 +101,9 @@ fun MainScreen(vm: AppViewModel) {
     val onArt = (vm.tab == Tab.Home && vm.query.isBlank()) || vodRowsShown(vm, d)
     val density = androidx.compose.ui.platform.LocalDensity.current
     var barH by remember { mutableStateOf(0.dp) }
+    // Movies and Series use the whole width: the side menu waits outside the edge and slides in when the arrow goes to it.
+    val tucked = vm.tab == Tab.Movies || vm.tab == Tab.Series
+    var menuOpen by remember { mutableStateOf(false) }
     val sideNav = d.tv && vm.sideNavOn          // optional TV layout: vertical menu on the start edge instead of the top bar
     var searchOpen by remember { mutableStateOf(false) }
     var searchTick by remember { mutableStateOf(0) }
@@ -106,7 +111,7 @@ fun MainScreen(vm: AppViewModel) {
     val pageReq = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         if (sideNav) {
-            Content(vm, d, 12.dp, Modifier.fillMaxSize().focusRequester(pageReq).focusGroup(), inset = RAIL_W)
+            Content(vm, d, 12.dp, Modifier.fillMaxSize().focusRequester(pageReq).focusGroup(), inset = if (tucked) 0.dp else RAIL_W, menuOpen = tucked && menuOpen)
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = RAIL_W)) {
                 if (searchOpen || vm.query.isNotEmpty()) {
                     val edge = edgePad(d)
@@ -117,7 +122,7 @@ fun MainScreen(vm: AppViewModel) {
                 }
                 StatusStrip(vm, d)
             }
-            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, overArt = onArt, enterPage = { runCatching { pageReq.requestFocus() } })
+            SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, overArt = onArt, enterPage = { runCatching { pageReq.requestFocus() } }, tucked = tucked, onOpen = { menuOpen = it })
         } else {
             Content(vm, d, barH, Modifier.fillMaxSize())
             Column(
@@ -180,7 +185,7 @@ private val RAIL_PANEL_GAP = 16.dp
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, inset: Dp = 0.dp) {
+private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, inset: Dp = 0.dp, menuOpen: Boolean = false) {
     val searching = vm.query.isNotBlank() && (vm.tab == Tab.Home || vm.tab == Tab.Guide || vm.tab == Tab.Recordings)
     val edge = edgePad(d)
     val library = inset > 0.dp && vm.tab in MoreTabs          // the side menu has one entry for both
@@ -200,12 +205,13 @@ private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, i
             if (k == Tab.Home.name) {
                 HomeTab(vm, d, inset)   // full-bleed: manages its own side padding
             } else if (k == VOD_ROWS) {
-                TvVodPage(vm, d, inset)
+                TvVodPage(vm, d, menuOpen)
             } else {
                 // A category opened from its row: Back returns to the rows.
                 BackHandler(enabled = d.tv && vm.vodGrid && vm.query.isBlank()) { vm.closeVodGrid() }
                 val browse = k == Tab.Live.name || k == Tab.Movies.name || k == Tab.Series.name
-                Box(Modifier.fillMaxSize().padding(start = inset + if (browse && inset > 0.dp) RAIL_PANEL_GAP else edge.start, end = edge.end, top = barH + 6.dp)) {
+                val aside by animateDpAsState(if (menuOpen) RAIL_W else 0.dp, tween(180), label = "menuAside")
+                Box(Modifier.fillMaxSize().offset { IntOffset(aside.roundToPx(), 0) }.padding(start = inset + if (browse && inset > 0.dp) RAIL_PANEL_GAP else edge.start, end = edge.end, top = barH + 6.dp)) {
                     when (k) {
                         "search" -> SearchResults(vm, d)
                         "library" -> LibraryTab(vm)

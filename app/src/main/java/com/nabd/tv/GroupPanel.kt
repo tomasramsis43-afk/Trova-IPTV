@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.sp
 
 /** The app's own categories: icons on top of the panel instead of rows. */
 private fun shortcutIcon(g: String): Ic? = when (g) {
+    GROUP_HOME -> Ic.Home
     GROUP_ALL -> Ic.Grid
     GROUP_FAV -> Ic.Star
     GROUP_NEW -> Ic.Spark
@@ -57,20 +57,21 @@ private fun plainLabel(vm: AppViewModel, g: String) =
 /**
  * Categories of Live, Movies and Series on wide screens: one glass panel in the style of the side menu. The app's own
  * categories are icons on top, with a line under them that names the one the remote is on (else the open category and its
- * [shown] titles); the provider's categories are rounded rows with their number of titles. [current] is the open category
- * and [title] its name; [entry] is attached to it, for a panel that opens under the remote.
+ * [shown] titles); the provider's categories are rounded rows with their number of titles. On TV the first icon of Movies and
+ * Series is their rows page (GROUP_HOME). [current] is the open entry; [entry] is attached to it, for a panel that opens under
+ * the remote.
  */
 @Composable
 internal fun GroupPanel(
     vm: AppViewModel, d: Device, shown: Int, modifier: Modifier = Modifier, current: String = vm.group,
-    title: String = plainLabel(vm, current), entry: FocusRequester? = null, onPick: (String) -> Unit = { vm.group = it }
+    entry: FocusRequester? = null, onPick: (String) -> Unit = { if (it == GROUP_HOME) vm.closeVodGrid() else vm.group = it }
 ) {
-    val (shortcuts, rows) = vm.groups.partition { shortcutIcon(it) != null }
+    val hasHome = d.tv && vm.query.isBlank() && (vm.tab == Tab.Movies || vm.tab == Tab.Series)
+    val (own, rows) = vm.groups.partition { shortcutIcon(it) != null }
+    val shortcuts = if (hasHome) listOf(GROUP_HOME) + own else own
     var under by remember(vm.tab) { mutableStateOf<String?>(null) }     // shortcut under the remote
     val list = vm.listState("groups:" + vm.tab.name)
-    val start = if (current in vm.groups) current else shortcuts.firstOrNull()
-    fun entryFor(g: String): Modifier = if (entry != null && g == start) Modifier.focusRequester(entry) else Modifier
-    LaunchedEffect(entry) { if (entry != null) rows.indexOf(current).takeIf { it >= 0 }?.let { list.scrollToItem((it - 2).coerceAtLeast(0)) } }
+    fun entryFor(g: String): Modifier = if (entry != null && g == current) Modifier.focusRequester(entry) else Modifier
     Column(modifier.glassCapsule(RoundedCornerShape(28.dp)).padding(horizontal = 8.dp)) {
         Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(if (Ui.dark) Bg.copy(alpha = 0.35f) else SurfHigh).padding(5.dp),
@@ -83,7 +84,7 @@ internal fun GroupPanel(
         val named = under ?: current
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (named == current) title else plainLabel(vm, named), Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                plainLabel(vm, named), Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (named == current) Accent else Ink
             )
             if (named == current && shown > 0) Text("$shown", fontSize = 12.sp, color = TextSecondary)

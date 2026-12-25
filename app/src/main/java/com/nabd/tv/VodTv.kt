@@ -26,27 +26,25 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
  * Movies and Series on TV: the same page as the home (big picture, title, one row at a time), with trending, what you watched,
- * the latest and then a row per provider category. The arrow towards the side menu, on the first card, opens the categories
- * over the start of the page: choosing one goes to its row (or to the grid when it has none), and the panel closes as soon as
- * the remote leaves it. [inset] is the width of the side menu.
+ * the latest and then a row per provider category. The arrow towards the start, on the first card, opens the categories over
+ * the start of the page: choosing one opens all its titles as a grid with the panel beside it, where the Home icon leads back
+ * here. The panel closes as soon as the remote leaves it. [menuOpen]: the side menu, hidden otherwise, is on screen.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun TvVodPage(vm: AppViewModel, d: Device, inset: Dp) {
+internal fun TvVodPage(vm: AppViewModel, d: Device, menuOpen: Boolean) {
     val shelves = vm.vodShelves
     val kind = if (vm.tab == Tab.Movies) Kind.Movie else Kind.Series
     val contTitle = tr(if (kind == Kind.Movie) R.string.shelf_continue_movies else R.string.shelf_continue_series)
     val cont = vm.continueItems
     val rows = remember(shelves, cont, kind, contTitle) { vodRows(shelves, cont.filter { it.kind == kind }, contTitle) }
     if (rows.isEmpty()) return
-    val keys = remember(rows) { rows.map { it.key } }
     val page = vm.page(vm.tab)
 
     val focus = page.title ?: when (val r = rows.first()) {
@@ -62,8 +60,8 @@ internal fun TvVodPage(vm: AppViewModel, d: Device, inset: Dp) {
     var onPanel by remember(vm.tab) { mutableStateOf(false) }
     val entry = remember { FocusRequester() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val aside = with(LocalDensity.current) { (d.sideList + PANEL_START).toPx() } * if (rtl) -1 else 1
-    val shift = animateFloatAsState(if (open) aside else 0f, tween(180), label = "vodShift")
+    val aside = if (open) d.sideList + PANEL_START else if (menuOpen) RAIL_W else 0.dp
+    val shift = animateFloatAsState(with(LocalDensity.current) { aside.toPx() } * if (rtl) -1 else 1, tween(180), label = "vodShift")
     BackHandler(enabled = open) { if (!vm.enterContent()) open = false }
     LaunchedEffect(open) {
         if (!open) return@LaunchedEffect
@@ -76,30 +74,22 @@ internal fun TvVodPage(vm: AppViewModel, d: Device, inset: Dp) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        TvHome(vm, d, focus, inset, shift = { shift.value }) { m -> OneRowPage(vm, d, rows, page, m) { g -> vm.openVodGrid(g) } }
+        TvHome(vm, d, focus, 0.dp, shift = { shift.value }) { m -> OneRowPage(vm, d, rows, page, m) { g -> vm.openVodGrid(g) } }
         if (open) {
-            val row = rows[page.indexIn(keys)]
             val toContent = if (rtl) FocusDirection.Left else FocusDirection.Right
             GroupPanel(
-                vm, d, shown = (row as? PageRow.Titles)?.shelf?.total ?: 0,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = inset + PANEL_START, top = 18.dp, bottom = 24.dp).width(d.sideList).fillMaxHeight()
+                vm, d, shown = 0,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = PANEL_START, top = 18.dp, bottom = 24.dp).width(d.sideList).fillMaxHeight()
                     .onFocusChanged { if (it.hasFocus) onPanel = true else if (onPanel) { onPanel = false; open = false } }
                     .focusProperties { exit = { dir -> if (dir == toContent) vm.contentEntry() ?: FocusRequester.Default else FocusRequester.Default } }
                     .focusGroup(),
-                current = row.group.orEmpty(), title = row.name, entry = entry
-            ) { g ->
-                val i = rows.indexOfFirst { it.group == g }
-                when {
-                    i < 0 -> vm.openVodGrid(g)
-                    i == page.indexIn(keys) -> vm.enterContent()
-                    else -> page.goTo(keys, i)            // the row takes the focus once it is on screen, which closes the panel
-                }
-            }
+                current = GROUP_HOME, entry = entry
+            ) { g -> if (g == GROUP_HOME) vm.enterContent() else vm.openVodGrid(g) }
         }
         // Thin strip between the page and the side menu: the arrow lands here when there is no card left on that side.
         // Focus that Android drops here by itself (a card was removed, a dialog closed) goes back to the page.
         Box(
-            Modifier.align(Alignment.CenterStart).padding(start = inset).width(2.dp).fillMaxHeight()
+            Modifier.align(Alignment.CenterStart).width(2.dp).fillMaxHeight()
                 .onFocusChanged {
                     if (!it.isFocused) return@onFocusChanged
                     if (FocusRules.menuAskedFor(vm.lastKey, android.os.SystemClock.uptimeMillis() - vm.lastKeyAt, rtl)) open = true
@@ -110,14 +100,7 @@ internal fun TvVodPage(vm: AppViewModel, d: Device, inset: Dp) {
     }
 }
 
-private val PANEL_START = 8.dp
-
-/** Category of the panel a row belongs to; null for rows that are not one (trending, recently watched). */
-internal val PageRow.group: String?
-    get() = when (this) { is PageRow.Titles -> shelf.group; is PageRow.Continue -> GROUP_CONT; else -> null }
-
-private val PageRow.name: String
-    get() = when (this) { is PageRow.Titles -> shelf.title; is PageRow.Continue -> title; else -> "" }
+private val PANEL_START = 16.dp
 
 /** Continue watching goes right after the trending row (first when there is none). */
 internal fun vodRows(shelves: List<Shelf>, cont: List<ContinueItem>, contTitle: String): List<PageRow> {

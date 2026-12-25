@@ -31,8 +31,8 @@ class PageRowsTest {
         val trend = Shelf("t", listOf(ch), ranked = true)
         val cat = Shelf("c", listOf(ch), group = "g", scope = "Movies|")
         val item = ContinueItem("k", Kind.Movie, "x", "", "", null, 0.5f, ch, null, "u", 0, 0, "g", 0L, null)
-        assertEquals(listOf(null, GROUP_CONT, "g"), vodRows(listOf(trend, cat), listOf(item), "c").map { it.group })
-        assertEquals(listOf(null, "g"), vodRows(listOf(trend, cat), emptyList(), "c").map { it.group })
+        assertEquals(listOf("titles|t", "continue|c", "titles|Movies|g"), vodRows(listOf(trend, cat), listOf(item), "c").map { it.key })
+        assertEquals(listOf("titles|t", "titles|Movies|g"), vodRows(listOf(trend, cat), emptyList(), "c").map { it.key })
     }
 
     @Test fun categoriesWithTheSameCleanNameAreDifferentRows() {

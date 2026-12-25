@@ -20,6 +20,8 @@ enum class Tab(@androidx.annotation.StringRes val labelRes: Int) {
 enum class PlayMode { Live, Vod, Catchup, Recording }
 
 const val GROUP_ALL = "الكل"
+/** The rows page of Movies / Series on TV, as an entry of the categories panel. */
+const val GROUP_HOME = "⌂"
 const val GROUP_FAV = "★ المفضلة"
 const val GROUP_RECENT = "◷ شاهدت مؤخراً"
 const val GROUP_NEW = "🆕 المضاف حديثاً"
@@ -268,7 +270,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun groupLabel(g: String): String =
-        if (g == GROUP_ALL) tx(R.string.group_all) else if (g == GROUP_FAV) tx(R.string.group_fav)
+        if (g == GROUP_HOME) tx(Tab.Home.labelRes) else if (g == GROUP_ALL) tx(R.string.group_all) else if (g == GROUP_FAV) tx(R.string.group_fav)
         else if (g == GROUP_RECENT) tx(R.string.group_recent) else if (g == GROUP_NEW) tx(R.string.group_new)
         else if (g == GROUP_CONT) tx(R.string.group_continue)
         else if (g.startsWith("★") || g.startsWith("◷") || g.startsWith("◆") || g.startsWith("🆕")) g

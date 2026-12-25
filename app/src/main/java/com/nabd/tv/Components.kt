@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -68,7 +67,7 @@ fun MBtn(
     val shape = RoundedCornerShape(Radius.small)
     val pad = PaddingValues(horizontal = if (text.isEmpty() && icon != null) 14.dp else 18.dp, vertical = 0.dp)
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) 1.05f else 1f, tween(130), label = "btnZoom")
+    val sc by focusScale(focused, 1.05f, 130)
     val m = modifier.heightIn(min = LocalDevice.current.control).scale(sc).onFocusChanged { focused = it.isFocused }
         .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
     @Composable fun label(color: Color) {
@@ -217,7 +216,7 @@ fun Focusable(
     content: @Composable ColumnScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) zoom else 1f, tween(160), label = "zoom")
+    val sc by focusScale(focused, zoom, 160)
     Column(
         modifier
             .scale(sc)
@@ -334,7 +333,7 @@ fun PosterCard(
     LaunchedEffect(ch.url) { if (vm.store.tmdbKey.isNotBlank()) TmdbRatings.resolve(ch) }
     val fr = rememberCardFocus(vm, focusKey)
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) (if (quiet) 1.08f else 1.045f) else 1f, tween(150), label = "posterZoom")
+    val sc by focusScale(focused, 1.045f)
     val shape = RoundedCornerShape(Radius.poster)
     val d = LocalDevice.current
     val wide = adaptive && !d.portrait && kindOf(ch) != Kind.Live

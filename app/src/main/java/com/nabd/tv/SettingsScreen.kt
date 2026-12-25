@@ -238,7 +238,7 @@ private fun SettingsCard(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) 1.03f else 1f, tween(140), label = "setZoom")
+    val sc by focusScale(focused, 1.03f, 140)
     val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier
