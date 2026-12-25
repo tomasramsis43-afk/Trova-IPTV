@@ -5,57 +5,67 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
-private val SplashBg = Color(0xFF06182A)
-private val SplashMark = Color(0xFF2FD3C5)      // the same teal as the launcher icon
+private val SplashBg = Color(0xFF06121F)        // same as the window background, so the start has no flash
+private val SplashMark = Color(0xFF2FD3C5)
+private val SplashTile = Color(0xFF10263A)
+private val SplashText = Color(0xFFB4C4D4)
 
 /**
- * Start-up screen: the logo animates in (spring-like scale + fade) over a soft pulsing glow, a ring turns around it
- * while the cached lists load, then the app fades into the home screen. It waits for real data, but never for
- * less than ~1.5 s (so the animation is seen, not flashed) nor for more than 9 s (so a slow server cannot trap you here).
+ * Start-up screen: the logo, the name and a thin progress line beside a slanted wall of posters that drifts slowly while the
+ * cached lists load; then the app fades into the home screen. It waits for real data, but never for less than ~1.5 s
+ * (so the animation is seen, not flashed) nor for more than 9 s (so a slow server cannot trap you here).
  */
 @Composable
 fun SplashScreen(vm: AppViewModel) {
@@ -76,80 +86,50 @@ fun SplashScreen(vm: AppViewModel) {
 
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-    val inf = rememberInfiniteTransition(label = "splash")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "spin")
-    val glow by inf.animateFloat(0.25f, 0.65f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
-    val dots by inf.animateFloat(0f, 3.99f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "dots")
 
-    val logo = if (d.tv) 112.dp else 84.dp
-    val ring = logo + 40.dp
     val failed = vm.error != null && vm.all.isEmpty()
-    val target = when {
-        failed -> 0f
-        vm.loading || vm.all.isEmpty() -> 0.25f
-        vm.vodLoading -> 0.7f
-        else -> 1f
-    }
-    val prog by androidx.compose.animation.core.animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "prog")
-    val status = when {
-        failed -> ""
-        vm.loading || vm.all.isEmpty() -> tr(R.string.splash_status_live)
-        vm.vodLoading -> tr(R.string.splash_status_vod)
-        else -> tr(R.string.splash_status_ready)
-    }
-    // A dim wall of posters from the lists already on the device (empty on the very first launch).
-    val wall = remember(vm.movies.size, vm.series.size) {
-        (vm.movies.asSequence().take(120) + vm.series.asSequence().take(120)).mapNotNull { it.logo?.takeIf { u -> u.startsWith("http") } }.distinct().take(18).toList()
-    }
+    val channels = vm.loading || vm.all.isEmpty()
+    val prog = animateFloatAsState(if (channels) 0.25f else if (vm.vodLoading) 0.7f else 1f, tween(700, easing = FastOutSlowInEasing), label = "prog")
+    val status = tr(if (channels) R.string.splash_status_live else if (vm.vodLoading) R.string.splash_status_vod else R.string.splash_status_ready)
+    val upright = d.portrait
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val edge = edgePad(d)
 
-    Box(Modifier.fillMaxSize().background(SplashBg), contentAlignment = Alignment.Center) {
-        if (wall.size >= 6) {
-            val cols = if (d.tv) 6 else 3
-            Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f * enter.value }) {
-                wall.chunked(cols).take(if (d.tv) 3 else 6).forEach { row ->
-                    Row(Modifier.fillMaxWidth().weight(1f)) {
-                        row.forEach { u ->
-                            coil.compose.AsyncImage(
-                                model = u, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                modifier = Modifier.weight(1f).fillMaxSize().padding(3.dp).clip(RoundedCornerShape(8.dp))
-                            )
-                        }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(SplashBg.copy(alpha = 0.92f), SplashBg.copy(alpha = 0.7f)))))
+    Box(Modifier.fillMaxSize().background(SplashBg).clipToBounds()) {
+        PosterWall(vm.splashPosters, d, rtl, Modifier.align(if (upright) Alignment.TopCenter else Alignment.TopEnd)) { enter.value }
+        // Solid behind the text, clear over the posters.
+        val shade = arrayOf(0f to SplashBg, 0.34f to SplashBg, 0.52f to SplashBg.copy(alpha = 0.8f), 0.85f to SplashBg.copy(alpha = 0.13f), 1f to SplashBg.copy(alpha = 0.13f))
+        val flipped = shade.map { (1f - it.first) to it.second }.reversed().toTypedArray()
         Box(
-            Modifier.size(ring * 2.2f).graphicsLayer { alpha = glow * enter.value }
-                .background(Brush.radialGradient(listOf(SplashMark.copy(alpha = 0.26f), Color.Transparent)), CircleShape)
+            Modifier.fillMaxSize().background(
+                if (upright) Brush.verticalGradient(*flipped) else if (rtl) Brush.horizontalGradient(*flipped) else Brush.horizontalGradient(*shade)
+            )
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(ring), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(ring).graphicsLayer { alpha = enter.value }) {
-                    val w = 4.dp.toPx()
-                    val sz = Size(size.width - w, size.height - w)
-                    val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
-                    drawArc(SplashMark.copy(alpha = 0.16f), 0f, 360f, false, tl, sz, style = Stroke(w))
-                    drawArc(SplashMark, -90f, 360f * prog.coerceAtLeast(0.02f), false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
-                }
-                Image(
-                    painterResource(R.drawable.logo_mark), contentDescription = null,
-                    modifier = Modifier.size(logo).clip(RoundedCornerShape(24.dp))
-                        .graphicsLayer { val sc = 0.6f + 0.4f * enter.value; scaleX = sc; scaleY = sc; alpha = enter.value }
-                )
-            }
-            Spacer(Modifier.height(18.dp))
+        Column(
+            Modifier.align(if (upright) Alignment.BottomStart else Alignment.CenterStart)
+                .padding(start = edge.start + if (d.tv) 40.dp else 10.dp, end = edge.end, bottom = if (upright) 72.dp else 0.dp)
+                .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 24.dp.toPx() }
+        ) {
+            Image(painterResource(R.drawable.logo_leaves), contentDescription = null, modifier = Modifier.size(if (d.tv) 76.dp else 60.dp))
+            Spacer(Modifier.height(20.dp))
             if (!failed) {
-                Text("${(prog * 100).toInt()}%", color = Color.White, fontSize = if (d.tv) 34.sp else 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text(tr(R.string.app_name), color = Color.White, fontSize = if (d.tv) 46.sp else 36.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(6.dp))
-                Text(status + ".".repeat(dots.toInt()), color = Color(0xFFB3BAD0), fontSize = if (d.tv) 16.sp else 14.sp)
+                Text(status, color = SplashText, fontSize = if (d.tv) 18.sp else 15.sp)
+                Spacer(Modifier.height(24.dp))
+                Box(
+                    Modifier.size(if (d.tv) 300.dp else 220.dp, 6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f))
+                        .drawBehind {
+                            val w = size.width * prog.value
+                            drawRoundRect(SplashMark, Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height), CornerRadius(size.height / 2))
+                        }
+                )
             } else {
-                Text(tr(R.string.splash_failed_title), color = Color.White, fontSize = if (d.tv) 24.sp else 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr(R.string.splash_failed_title), color = Color.White, fontSize = if (d.tv) 28.sp else 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text(tr(R.string.splash_failed_hint), color = Color(0xFFB3BAD0), fontSize = 14.sp, modifier = Modifier.widthIn(max = 300.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Spacer(Modifier.height(20.dp))
-                val retryFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                Text(tr(R.string.splash_failed_hint), color = SplashText, fontSize = 15.sp, modifier = Modifier.widthIn(max = 340.dp))
+                Spacer(Modifier.height(22.dp))
+                val retryFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { delay(300); runCatching { retryFocus.requestFocus() } }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SplashBtn(tr(R.string.splash_retry), primary = true, focus = retryFocus) { vm.load(true) }
@@ -160,10 +140,39 @@ fun SplashScreen(vm: AppViewModel) {
     }
 }
 
+/** Slanted columns of posters; neighbours drift in opposite directions. Tiles stay plain until (or unless) there is a poster. */
 @Composable
-private fun SplashBtn(label: String, primary: Boolean, focus: androidx.compose.ui.focus.FocusRequester? = null, onClick: () -> Unit) {
+private fun PosterWall(posters: List<String>, d: Device, rtl: Boolean, modifier: Modifier, shown: () -> Float) {
+    val w = (if (d.portrait) d.widthDp * 0.3f else d.heightDp * 0.245f).coerceIn(84f, 230f).dp
+    val drift = rememberInfiniteTransition(label = "wall")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
+    Row(
+        modifier.wrapContentSize(if (d.portrait) Alignment.TopCenter else Alignment.TopEnd, unbounded = true)
+            .offset(x = if (d.portrait) 0.dp else w * 0.53f, y = -w * 1.29f)
+            .graphicsLayer { rotationZ = if (rtl) -12f else 12f; alpha = shown() },
+        horizontalArrangement = Arrangement.spacedBy(w * 0.12f)
+    ) {
+        repeat(4) { c ->
+            Column(
+                Modifier.graphicsLayer { translationY = -w.toPx() * 0.68f * (if (c % 2 == 0) drift.value else 1f - drift.value) },
+                verticalArrangement = Arrangement.spacedBy(w * 0.12f)
+            ) {
+                repeat(5) { r ->
+                    Box(Modifier.size(w, w * 1.5f).clip(RoundedCornerShape(14.dp)).background(SplashTile)) {
+                        posters.getOrNull(r * 4 + c)?.let { u ->
+                            AsyncImage(model = cardSized(u), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SplashBtn(label: String, primary: Boolean, focus: FocusRequester? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(50)
     Box(
         Modifier
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)

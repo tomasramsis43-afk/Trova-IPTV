@@ -174,6 +174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The start-up splash is shown once per process; it ends when [startupReady] holds (or after its time cap). */
     var splashDone by mutableStateOf(false)
+    var splashPosters by mutableStateOf(store.splashPosters()); internal set
 
     /** Observable copy of the "hide names under posters" option, so every poster updates the moment it is switched. */
     var hidePosterTitles by mutableStateOf(store.hidePosterTitles); internal set
