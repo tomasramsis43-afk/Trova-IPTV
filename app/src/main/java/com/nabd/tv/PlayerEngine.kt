@@ -45,7 +45,7 @@ class PreferSoftwareCodecSelector : MediaCodecSelector {
  * Everything else is Media3's default (hardware decoding first, decoder fallback enabled).
  */
 @UnstableApi
-class NabdRenderersFactory(
+class TrovaRenderersFactory(
     context: Context,
     decoder: DecoderMode,
     private val night: NightAudioProcessor,
@@ -123,7 +123,7 @@ fun buildPlayer(ctx: Context, store: Store, live: Boolean): ExoPlayer {
 
     NightAudioBus.on = store.nightAudio
     val pcm = NightAudioBus.on
-    val renderers = NabdRenderersFactory(ctx, DecoderMode.of(store.decoderMode), NightAudioProcessor(), pcm)
+    val renderers = TrovaRenderersFactory(ctx, DecoderMode.of(store.decoderMode), NightAudioProcessor(), pcm)
 
     // IPTV transport streams often start on a recovery-point frame instead of a full keyframe and omit access-unit delimiters;
     // with the stock flags those channels show a black picture or take many seconds to start.

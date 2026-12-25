@@ -43,6 +43,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="trova" android:host="resume" />
+                <!-- Home screen tiles and widgets made before the rename. -->
                 <data android:scheme="jolo" android:host="resume" />
             </intent-filter>
         </activity>

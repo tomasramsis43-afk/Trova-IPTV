@@ -17,7 +17,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * jolo's rows on the Android TV home screen (Android 8+):
+ * The app's rows on the Android TV home screen (Android 8+):
  * - Favourites: favourite live channels (or recently watched ones) with what is on now; a tile plays the channel.
  * - New movies / New series: the latest additions from the provider; a tile starts playing at once
  *   (a movie from its saved position, a series at its current episode or the first one).
@@ -94,7 +94,7 @@ object HomeChannel {
         return Row.entries.firstOrNull { m[it.key]?.startsWith("hidden") == true && store.homeRowId(it.key) >= 0 }
     }
 
-    /** The system dialog "Add this jolo row to the home screen?" for the first hidden row; null when there is none. */
+    /** The system dialog "Add this row to the home screen?" for the first hidden row; null when there is none. */
     fun askToShowIntent(store: Store): Intent? {
         if (Build.VERSION.SDK_INT < 26) return null
         val row = firstHidden(store) ?: return null
@@ -183,7 +183,7 @@ object HomeChannel {
         val channel = PreviewChannel.Builder()
             .setDisplayName(Lang.str(ctx, row.nameRes))
             .setAppLinkIntent(appIntent(ctx))
-            .setInternalProviderId("jolo_" + row.key)
+            .setInternalProviderId("trova_" + row.key)
             .apply { appIcon(ctx)?.let { setLogo(it) } }
             .build()
         if (id < 0) {
@@ -241,7 +241,7 @@ object HomeChannel {
     }
 
     private fun appIntent(ctx: Context): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse("jolo://resume")).setPackage(ctx.packageName)
+        Intent(Intent.ACTION_VIEW, Uri.parse("${WatchNext.SCHEME}://resume")).setPackage(ctx.packageName)
 
     private fun appIcon(ctx: Context) = runCatching {
         ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)?.toBitmap(160, 160)

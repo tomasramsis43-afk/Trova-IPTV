@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// jolo: the only data in Firestore is each user's encrypted provider list (CloudSources.kt) and encrypted viewing data (CloudData.kt).
+// Trova TV: the only data in Firestore is each user's encrypted provider list (CloudSources.kt) and encrypted viewing data (CloudData.kt).
 // Deploy with:  firebase deploy --only firestore:rules   (project iptv-aa6e0)
 service cloud.firestore {
   match /databases/{database}/documents {

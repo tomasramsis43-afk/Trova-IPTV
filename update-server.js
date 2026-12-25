@@ -7,7 +7,7 @@ const { createRateLimiter } = require("./rate-limiter");
 
 const PORT = Number(process.env.PORT || 10000);
 const HOST = "0.0.0.0";
-const REPOSITORY = process.env.GITHUB_REPOSITORY || "tomasramsis43-afk/NabdTV";
+const REPOSITORY = process.env.GITHUB_REPOSITORY || "tomasramsis43-afk/Trova-IPTV";
 const GITHUB_API = "https://api.github.com";
 const MAX_APK_BYTES = 150 * 1024 * 1024;
 const RELEASE_CACHE_MS = 60_000;
@@ -111,7 +111,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
 
   if (req.method === "GET" && url.pathname === "/health") {
-    return sendJson(res, 200, { ok: true, service: "nabdtv-update-server" });
+    return sendJson(res, 200, { ok: true, service: "trova-update-server" });
   }
 
   if (req.method !== "GET") {

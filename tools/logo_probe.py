@@ -6,7 +6,7 @@ Mirrors the matching rules used by the app (LogoMatch.kt): exact normalised labe
 """
 import json, re, sys, time, urllib.parse, urllib.request, io
 
-UA = "TrovaTV/2.0 (https://github.com/tomasramsis43-afk/NabdTV; logo probe)"
+UA = "TrovaTV/2.0 (https://github.com/tomasramsis43-afk/Trova-IPTV; logo probe)"
 FILM = {"Q11424", "Q24862", "Q202866", "Q506240", "Q226730", "Q24869", "Q157443", "Q2431196", "Q20650540", "Q1054574", "Q4263842", "Q8274", "Q93204", "Q645928"}
 SERIES = {"Q5398426", "Q1259759", "Q526877", "Q15416", "Q63952888", "Q21191270", "Q117467246", "Q581714", "Q1107", "Q196600", "Q15961987", "Q47433", "Q1983062", "Q28464168", "Q3464665", "Q43232"}
 

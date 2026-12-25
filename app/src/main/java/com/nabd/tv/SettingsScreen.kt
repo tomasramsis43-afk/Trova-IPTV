@@ -736,7 +736,7 @@ private fun StoragePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
                 if (s.importBackup(txt)) { vm.say(S(R.string.a_b5a34c2f)); vm.listsChanged(); upd {} } else vm.say(S(R.string.a_52b8074d))
             }
         }
-        Row2(S(R.string.a_082388b1)) { saveFile.launch("nabd-backup.json") }
+        Row2(S(R.string.a_082388b1)) { saveFile.launch("trova-backup.json") }
         Row2(S(R.string.a_51998df2)) { openFile.launch(arrayOf("*/*")) }
     }
     Group(S(R.string.a_114dc15a)) {

@@ -1,4 +1,4 @@
-# Releasing jolo
+# Releasing Trova TV
 
 ## 1. One-time: create a NEW signing key
 The key used before 19 Nov 2026 (and its password) was committed to the public history of this repo, so it must be treated as compromised and never used again.
@@ -17,7 +17,7 @@ GitHub → Settings → Secrets and variables → Actions → add:
 Then keep `jolo-release.jks` and the password in two safe places (password manager + offline copy). **If this key is lost, no installed copy can ever be updated.** Never commit it (`*.jks` is git-ignored).
 
 ## 2. What changed for installed users
-The app id is now `com.jolo.tv` and the key is new, so jolo installs next to the old "Nabd TV" and does not update it. Tell existing users to install jolo and remove the old app. Later updates of jolo work normally because the key stays the same from now on.
+The app id is now `com.jolo.tv` and the key is new, so Trova TV installs next to the old "Nabd TV" and does not update it. Tell existing users to install Trova TV and remove the old app. Later updates work normally because the key stays the same from now on.
 
 ## 3. Publishing
 Push to `main`. CI runs the unit tests, builds the signed R8 release APK (the build fails if the secrets are missing), and publishes `Trova-IPTV.apk` as the GitHub Release. The in-app updater downloads that asset. Debug builds are only produced for preview branches and are published as pre-releases (never offered by the updater).
