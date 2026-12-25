@@ -70,6 +70,8 @@ class PlayerUiState {
     var digits by mutableStateOf("")
     var zapBanner by mutableStateOf(false)
     var hudText by mutableStateOf("")
+    /** "Press back again to leave" is on screen, for exactly as long as the second press counts. */
+    var exitHint by mutableStateOf(false)
     /** Remote seek indicator: only the seconds ("+30" / "-30"), shown beside the video without opening the controls. */
     var seekHud by mutableStateOf("")
     var seekHudForward by mutableStateOf(true)

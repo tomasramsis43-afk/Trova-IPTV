@@ -2,6 +2,13 @@
 
 package com.nabd.tv
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -112,6 +119,8 @@ internal fun BoxScope.PlayerStatusLayers(
         )
     }
 
+    ExitHint(ui.exitHint && !vm.inPip, Modifier.align(Alignment.TopCenter))
+
     if (ui.status == STATUS_LOADING && !vm.inPip && ui.error == null) {
         androidx.compose.material3.CircularProgressIndicator(
             Modifier.align(Alignment.Center).size(46.dp), color = Accent, strokeWidth = 3.dp
@@ -122,5 +131,27 @@ internal fun BoxScope.PlayerStatusLayers(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 90.dp)
                 .background(Color(0xAA000000), RoundedCornerShape(8.dp)).padding(12.dp)
         )
+    }
+}
+
+/** "Press back again to leave": a small pill that slides in at the top, clear of the picture's middle and of the subtitles. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ExitHint(shown: Boolean, modifier: Modifier) {
+    AnimatedVisibility(
+        visible = shown,
+        modifier = modifier.padding(top = if (LocalDevice.current.tv) 32.dp else 72.dp),
+        enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it },
+        exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { -it }
+    ) {
+        Row(
+            Modifier.background(OverlayPanel, RoundedCornerShape(50)).border(1.dp, OverlayLine, RoundedCornerShape(50))
+                .padding(start = 14.dp, end = 20.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            NIcon(Ic.Back, Accent, 18.dp)
+            Text(S(R.string.player_back_again), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
     }
 }

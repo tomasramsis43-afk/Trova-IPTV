@@ -594,6 +594,9 @@ internal fun PlayerCore.SessionEffects() {
     KeepScreenOn()
 
     var lastBackAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(lastBackAt) {
+        if (ui.exitHint) { delay(BACK_EXIT_WINDOW_MS); ui.exitHint = false }
+    }
     BackHandler {
         when {
             // One press closes ONE open layer; with nothing open it leaves. The resume prompt, the next-episode card,
@@ -609,7 +612,7 @@ internal fun PlayerCore.SessionEffects() {
             else -> {
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastBackAt <= BACK_EXIT_WINDOW_MS) vm.stop()
-                else { lastBackAt = now; hud(S(R.string.player_back_again)) }
+                else { lastBackAt = now; ui.exitHint = true }
             }
         }
     }
