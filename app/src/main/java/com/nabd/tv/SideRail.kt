@@ -1,5 +1,6 @@
 package com.nabd.tv
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -51,6 +53,8 @@ import kotlinx.coroutines.delay
 /** Width of the collapsed side menu (icons only). The page content is inset by this much; the expanded menu draws over it. */
 internal val RAIL_W: Dp = 76.dp
 private val RAIL_OPEN_W: Dp = 220.dp
+private const val RAIL_PAD_V = 12
+private const val RAIL_GAP = 2
 
 private fun tabIcon(t: Tab): Ic = when (t) {
     Tab.Home -> Ic.Home
@@ -66,7 +70,8 @@ private fun tabIcon(t: Tab): Ic = when (t) {
  * Optional TV navigation: a vertical menu on the start edge instead of the tab bar on top. Icons only while the remote is
  * on the page. It opens over the content (nothing is pushed around) only when the viewer moves onto it with the arrow;
  * focus that lands here by itself, after a card was removed or a dialog closed, is sent back to the page ([enterPage] is
- * the fallback for pages without cards) and the menu stays closed.
+ * the fallback for pages without cards) and the menu stays closed. The arrow towards the page, Back and choosing an entry
+ * always close it, even when the page has nothing to focus yet (still loading, or empty).
  */
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -87,8 +92,12 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
             if (n == 5) enterPage()
         }
     }
-    val many = tabs.size > 5                    // every section on: tighter rows, so the menu still fits a 540dp screen
-    val rowH = if (many) 42.dp else 48.dp
+    BackHandler(enabled = expanded) { askedFor = false }
+    val close = { askedFor = false }            // the effect above then moves the remote to the page
+    // Full-size rows; only when every entry is on and the screen is short do they shrink, just enough to fit.
+    val profiles = vm.profileList.size > 1
+    val entries = tabs.size + if (profiles) 4 else 3
+    val rowH = ((LocalDevice.current.heightDp - 2 * RAIL_PAD_V - RAIL_GAP * (entries - 1)) / entries.toFloat()).coerceIn(38f, 48f).dp
     Box(modifier.fillMaxSize().drawBehind { if (expanded) drawRect(Color.Black.copy(alpha = 0.5f)) }) {
         Column(
             Modifier.width(w).fillMaxHeight()
@@ -97,24 +106,27 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
                     if (it.hasFocus && !hasFocus) askedFor = FocusRules.menuAskedFor(vm.lastKey, android.os.SystemClock.uptimeMillis() - vm.lastKeyAt, rtl)
                     hasFocus = it.hasFocus
                 }
-                .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) askedFor = true; false }   // pressing keys on the menu is using it
+                .onPreviewKeyEvent {
+                    if (it.type == KeyEventType.KeyDown) askedFor = FocusRules.menuOpenAfterKey(it.nativeKeyEvent.keyCode, askedFor, rtl)
+                    false
+                }
                 .focusProperties {
                     enter = { reqs[vm.tab] ?: FocusRequester.Default }
                     exit = { dir -> if (dir == toContent) vm.contentEntry() ?: FocusRequester.Default else FocusRequester.Default }
                 }
                 .focusGroup()
-                .padding(horizontal = 10.dp, vertical = if (many) 14.dp else 22.dp),
+                .padding(horizontal = 10.dp, vertical = RAIL_PAD_V.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             RailItem(Ic.Search, tr(R.string.rail_search), selected = false, expanded = expanded, height = rowH) { onSearch() }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp)) {
                 tabs.forEach { t ->
-                    RailItem(tabIcon(t), tr(t.labelRes), selected = vm.tab == t, expanded = expanded, height = rowH, requester = reqs.getValue(t)) { vm.selectTab(t) }
+                    RailItem(tabIcon(t), tr(t.labelRes), selected = vm.tab == t, expanded = expanded, height = rowH, requester = reqs.getValue(t)) { close(); vm.selectTab(t) }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                RailItem(Ic.Refresh, tr(R.string.rail_refresh), selected = false, expanded = expanded, height = rowH) { vm.refresh() }
-                if (vm.profileList.size > 1) RailItem(Ic.User, tr(R.string.rail_profiles), selected = false, expanded = expanded, height = rowH) { vm.openProfiles() }
+            Column(verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp)) {
+                RailItem(Ic.Refresh, tr(R.string.rail_refresh), selected = false, expanded = expanded, height = rowH) { close(); vm.refresh() }
+                if (profiles) RailItem(Ic.User, tr(R.string.rail_profiles), selected = false, expanded = expanded, height = rowH) { vm.openProfiles() }
                 RailItem(Ic.Settings, tr(R.string.rail_settings), selected = false, expanded = expanded, height = rowH) { vm.openSettings() }
             }
         }
@@ -140,10 +152,10 @@ private fun RailItem(
             .clip(RoundedCornerShape(12.dp))
             .background(if (focused) Ink else if (selected) Accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 10.dp),
+            .padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NIcon(ic, tint, 24.dp)
+        NIcon(ic, tint, 28.dp)
         if (expanded) {
             Spacer(Modifier.width(14.dp))
             Text(
