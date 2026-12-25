@@ -44,6 +44,9 @@ data class Prog(val start: Long, val stop: Long, val title: String, val desc: St
 
 data class Episode(val season: Int, val num: Int, val title: String, val url: String, val plot: String = "", val image: String? = null)
 
+/** Picture and story of one episode from TMDB / TVmaze, for providers that do not send them. */
+data class EpisodeExtra(val image: String? = null, val plot: String = "")
+
 /** Extra metadata for a movie or a series (from Xtream or TMDB). */
 data class VodInfo(
     val plot: String = "",

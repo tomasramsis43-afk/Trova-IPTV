@@ -35,7 +35,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -413,14 +415,15 @@ private fun castPeople(info: VodInfo?): List<Person> {
 @Composable
 internal fun CastRow(info: VodInfo?, edge: EdgePad) {
     val people = castPeople(info)
+    val tv = LocalDevice.current.tv
     if (people.isEmpty()) return
     Spacer(Modifier.height(14.dp))
-    Text(tr(R.string.detail_cast_title), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(start = edge.start, end = edge.end, bottom = 8.dp))
+    Text(tr(R.string.detail_cast_title), fontSize = if (tv) 18.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(start = edge.start, end = edge.end, bottom = 8.dp))
     LazyRow(contentPadding = PaddingValues(start = edge.start, end = edge.end), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         items(people.size) { i ->
             val p = people[i]
-            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(SurfHigh).border(1.dp, Hairline, CircleShape), contentAlignment = Alignment.Center) {
+            Column(Modifier.width(if (tv) 100.dp else 76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(if (tv) 88.dp else 64.dp).clip(CircleShape).background(SurfHigh).border(1.dp, Hairline, CircleShape), contentAlignment = Alignment.Center) {
                     if (p.photo != null) AsyncImage(model = p.photo, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else Text(p.name.trim().take(1), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
                 }
@@ -455,7 +458,8 @@ internal fun WorksRow(
 @Composable
 internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
     val seasons = vm.episodes.map { it.season }.distinct()
-    if (seasons.size > 1) {
+    if (seasons.size > 1 && d.tv) SeasonBar(seasons, vm.season, edge) { vm.selectSeason(it) }
+    else if (seasons.size > 1) {
         Row(
             Modifier.padding(start = edge.start, end = edge.end).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -485,15 +489,21 @@ internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
             }
         }
     }
+    val anyStory = d.tv && eps.any { it.plot.isNotBlank() || it.title.isNotBlank() }
     var focusedEp by remember(vm.season) { mutableStateOf(vm.epFocusUrl) }
-    val cardW = when { d.tv -> 190.dp; d.widthDp >= 600 -> 230.dp; else -> 184.dp }
+    val cardW = when { d.tv -> 290.dp; d.widthDp >= 600 -> 230.dp; else -> 184.dp }
     LazyRow(
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(if (d.tv) 18.dp else 12.dp),
         contentPadding = PaddingValues(start = edge.start, end = edge.end, top = 12.dp, bottom = 8.dp)
     ) {
         itemsIndexed(eps, key = { _, e -> e.url }) { idx, e ->
-            EpisodeCard(
+            if (d.tv) TvEpisodeCard(
+                e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, width = cardW, storySpace = anyStory,
+                focusRequester = if (idx == target) epFocus else null,
+                onFocused = { vm.epFocusUrl = e.url; focusedEp = e.url },
+                onClick = { vm.epFocusUrl = e.url; vm.playEpisode(s, e) }
+            ) else EpisodeCard(
                 e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, d = d, width = cardW,
                 focusRequester = if (idx == target) epFocus else null,
                 onFocused = { vm.epFocusUrl = e.url; focusedEp = e.url },
@@ -502,10 +512,6 @@ internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
         }
     }
     val selEp = eps.firstOrNull { it.url == focusedEp } ?: eps.getOrNull(target)
-    if (d.tv && selEp != null && selEp.plot.isNotBlank()) Text(
-        selEp.plot, fontSize = 13.sp, lineHeight = 20.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = edge.start, end = edge.end).widthIn(max = 620.dp)
-    )
     if (selEp != null && DownloadRules.isDownloadable(selEp.url)) {
         Row(Modifier.padding(start = edge.start, end = edge.end, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             DownloadButton(
@@ -531,7 +537,6 @@ private fun EpisodeCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (focused) 1.05f else 1f, tween(170), label = "epZoom")
-    val real = !e.image.isNullOrBlank()
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier.width(width)
@@ -540,36 +545,107 @@ private fun EpisodeCard(
             .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick)   // no default focus overlay: the accent ring on the picture is the only focus mark
     ) {
-        // Clean 16:9 still: only the watched line along its bottom and a focus ring.
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .clip(shape).background(SurfHigh)
-                .then(if (focused) Modifier.border(FocusRing, Accent, shape) else Modifier)
-        ) {
-            AsyncImage(
-                model = if (real) e.image else fallback, contentDescription = null,
-                contentScale = ContentScale.Crop, alpha = if (real) 1f else 0.45f,
-                modifier = Modifier.fillMaxSize()
-            )
-            val seen = if (h?.finished == true) 1f else h?.progress?.coerceIn(0f, 1f) ?: 0f
-            if (seen > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
-                Box(Modifier.fillMaxWidth(seen).fillMaxHeight().background(Color.White))
-            }
-        }
+        EpisodePicture(e, h, fallback, Modifier.clip(shape).then(if (focused) Modifier.border(FocusRing, Accent, shape) else Modifier))
         // Everything textual lives BELOW the image.
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.ep_number, e.num), fontSize = if (d.tv) 13.sp else 12.sp, color = Ink, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(tr(R.string.ep_number, e.num), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.Bold, maxLines = 1)
             if (h?.finished == true) Text(tr(R.string.ep_watched), fontSize = 12.sp, color = TextMuted, maxLines = 1)
         }
         if (e.title.isNotBlank()) {
             Text(
-                e.title, fontSize = if (d.tv) 14.sp else 13.sp, color = Ink, maxLines = 1,
+                e.title, fontSize = 13.sp, color = Ink, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold
             )
         }
-        if (e.plot.isNotBlank() && !d.tv && d.heightDp >= 500) {   // TV: under the row, for the episode in focus
+        if (e.plot.isNotBlank() && d.heightDp >= 500) {
             Text(e.plot, fontSize = 12.sp, lineHeight = 15.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Clean 16:9 still of an episode: only the watched line along its bottom. */
+@Composable
+private fun EpisodePicture(e: Episode, h: HistoryEntry?, fallback: String?, modifier: Modifier) {
+    val real = !e.image.isNullOrBlank()
+    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(SurfHigh)) {
+        AsyncImage(
+            model = if (real) e.image else fallback, contentDescription = null,
+            contentScale = ContentScale.Crop, alpha = if (real) 1f else 0.45f,
+            modifier = Modifier.fillMaxSize()
+        )
+        val seen = if (h?.finished == true) 1f else h?.progress?.coerceIn(0f, 1f) ?: 0f
+        if (seen > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+            Box(Modifier.fillMaxWidth(seen).fillMaxHeight().background(Color.White))
+        }
+    }
+}
+
+/**
+ * Episode on TV: a big still with a light ring standing just outside it while the remote is on it, then season and number and the
+ * start of the story (the episode's title when there is no story). [storySpace] keeps the story's lines on every card of the
+ * season, so nothing below moves when the remote walks along the row.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvEpisodeCard(
+    e: Episode, h: HistoryEntry?, fallback: String?, width: Dp, storySpace: Boolean,
+    focusRequester: FocusRequester?, onFocused: () -> Unit, onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.width(width)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick)
+    ) {
+        EpisodePicture(e, h, fallback, Modifier.drawBehind {
+            if (!focused) return@drawBehind
+            val gap = 4.5.dp.toPx(); val r = 12.dp.toPx() + gap
+            drawRoundRect(
+                Ink, topLeft = Offset(-gap, -gap),
+                size = androidx.compose.ui.geometry.Size(size.width + 2 * gap, size.height + 2 * gap),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(FocusRing.toPx())
+            )
+        }.clip(shape))
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                tr(R.string.detail_season, e.season) + " · " + tr(R.string.ep_number, e.num), fontSize = 15.sp, lineHeight = 21.sp,
+                fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+            )
+            if (h?.finished == true) Text(tr(R.string.ep_watched), fontSize = 12.sp, color = Accent, maxLines = 1)
+        }
+        if (storySpace) Text(
+            e.plot.ifBlank { e.title }, fontSize = 13.sp, lineHeight = 20.sp, color = TextSecondary, minLines = 3, maxLines = 3,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+/** Seasons in the middle above the episodes on TV. The remote always enters on the season that is showing. */
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun SeasonBar(seasons: List<Int>, current: Int, edge: EdgePad, onPick: (Int) -> Unit) {
+    val reqs = remember(seasons) { seasons.associateWith { FocusRequester() } }
+    Box(Modifier.fillMaxWidth().padding(start = edge.start, end = edge.end, bottom = 12.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.focusProperties { enter = { reqs[current] ?: FocusRequester.Default } }.focusGroup().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            seasons.forEach { n ->
+                var focused by remember { mutableStateOf(false) }
+                Text(
+                    tr(R.string.detail_season, n), fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    color = if (focused) Bg else Ink,
+                    modifier = Modifier.focusRequester(reqs.getValue(n)).onFocusChanged { focused = it.isFocused }
+                        .clip(RoundedCornerShape(50))
+                        .background(if (focused) Ink else if (n == current) Ink.copy(alpha = 0.20f) else Color.Transparent)
+                        .clickable { onPick(n) }.padding(horizontal = 24.dp, vertical = 9.dp)
+                )
+            }
         }
     }
 }
