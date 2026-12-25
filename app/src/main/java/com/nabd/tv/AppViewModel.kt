@@ -238,12 +238,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val hasContMovies by derivedStateOf { continueItems.any { it.kind == Kind.Movie } }
     private val hasContSeries by derivedStateOf { continueItems.any { it.kind == Kind.Series } }
 
+    /** Titles per provider category, in the order the categories first appear in the list. */
+    val groupCounts: Map<String, Int> by derivedStateOf {
+        rev
+        LinkedHashMap<String, Int>().also { m -> for (c in base) m[c.group] = (m[c.group] ?: 0) + 1 }
+    }
+
     val groups by derivedStateOf {
         rev
         val pinned = store.pinnedGroups
         val order = repo.groupOrder(when (tab) { Tab.Movies -> "movie"; Tab.Series -> "series"; else -> "live" })
         val pos = HashMap<String, Int>().also { m -> order.forEachIndexed { i, n -> m[n] = i } }
-        val seen = LinkedHashSet<String>().also { s -> for (c in base) s.add(c.group) }.toList()   // same order as distinct(), without a 50k-item intermediate list
+        val seen = groupCounts.keys.toList()
         // Provider order; before the first refresh (no saved order yet) use the order the list arrived in.
         val names = if (order.isEmpty()) seen else seen.sortedWith(compareBy({ pos[it] ?: Int.MAX_VALUE }, { it }))
         val ordered = names.filter { it in pinned } + names.filter { it !in pinned }

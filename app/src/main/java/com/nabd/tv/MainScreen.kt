@@ -176,6 +176,9 @@ private fun AccountPrompt(vm: AppViewModel) {
     MBtn(tr(R.string.gauth_sign_in), filled = false) { scope.launch { vm.signInWithGoogleAndSync(act) } }
 }
 
+/** Space between the side menu and the category panel. */
+private val RAIL_PANEL_GAP = 16.dp
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, inset: Dp = 0.dp) {
@@ -198,14 +201,15 @@ private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, i
             if (k == Tab.Home.name) {
                 HomeTab(vm, d, inset)   // full-bleed: manages its own side padding
             } else {
-                Box(Modifier.fillMaxSize().padding(start = inset + edge.start, end = edge.end, top = barH + 6.dp)) {
+                val browse = k == Tab.Live.name || k == Tab.Movies.name || k == Tab.Series.name
+                Box(Modifier.fillMaxSize().padding(start = inset + if (browse && inset > 0.dp) RAIL_PANEL_GAP else edge.start, end = edge.end, top = barH + 6.dp)) {
                     when (k) {
                         "search" -> SearchResults(vm, d)
                         "library" -> LibraryTab(vm)
                         Tab.Guide.name -> GuideTab(vm)
                         Tab.Recordings.name -> RecordingsTab(vm)
                         Tab.Downloads.name -> DownloadsTab(vm)
-                        else -> BrowseTab(vm, d)
+                        else -> BrowseTab(vm, d, besideRail = inset > 0.dp)
                     }
                 }
             }
@@ -619,24 +623,24 @@ private fun SkeletonGrid(d: Device) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun GroupItem(vm: AppViewModel, g: String, modifier: Modifier = Modifier) {
+private fun GroupItem(vm: AppViewModel, g: String) {
     val sel = vm.group == g
     Focusable(
         selected = sel, onClick = { vm.group = g }, onLongClick = { vm.groupMenu(g) },
-        modifier = modifier, zoom = 1.03f, shape = RoundedCornerShape(10.dp)
+        zoom = 1.03f, shape = RoundedCornerShape(50)
     ) {
         Text(
             vm.groupLabel(g), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (LocalDevice.current.tv) 15.sp else 13.sp,
             fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
             color = if (sel) Accent else if (Ui.dark) Ink.copy(alpha = 0.82f) else Ink,
-            modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = LocalDevice.current.control).wrapContentHeight(Alignment.CenterVertically)
+            modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = LocalDevice.current.control).wrapContentHeight(Alignment.CenterVertically)
         )
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun BrowseTab(vm: AppViewModel, d: Device) {
+private fun BrowseTab(vm: AppViewModel, d: Device, besideRail: Boolean) {
     val poster = vm.tab != Tab.Live
     val items = vm.visible
 
@@ -697,18 +701,12 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
 
     if (d.twoPane) {
         Row(Modifier.fillMaxSize()) {
-            LazyColumn(
-                Modifier.width(d.sideList), state = vm.listState("groups:" + vm.tab.name),
-                verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(2.dp)
-            ) {
-                items(vm.groups, key = { it }) { g -> GroupItem(vm, g, Modifier.fillMaxWidth()) }
-                item {
-                    if (vm.tab == Tab.Live) {
-                        Spacer(Modifier.height(10.dp))
-                        MBtn(tr(R.string.multi_view_btn, vm.multi.size), filled = false, modifier = Modifier.fillMaxWidth()) { vm.openMulti() }
-                    }
-                }
-            }
+            // Beside the side menu the panel starts closer to it (see Content), and gets that width: the posters keep theirs.
+            GroupPanel(
+                vm, d, if (showCont) cont.size else items.size,
+                Modifier.padding(top = if (besideRail) 6.dp else 0.dp, bottom = if (d.tv) 24.dp else 16.dp)
+                    .width(d.sideList + if (besideRail) d.pad - RAIL_PANEL_GAP else 0.dp).fillMaxHeight()
+            )
             Spacer(Modifier.width(d.gap + 6.dp))
             Column(Modifier.weight(1f)) {
                 if (!d.tv) Text(tr(R.string.items_count, if (showCont) cont.size else items.size), color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))

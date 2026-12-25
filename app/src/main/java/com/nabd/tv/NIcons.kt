@@ -26,7 +26,7 @@ enum class Ic {
     Palette, Subtitles, Profiles, Storage, Info, Mic,
     // Player and title actions (replace emoji glyphs, which some TV boxes cannot draw)
     Pause, Back, Pip, Unlock, Prev, Next, Rewind, Forward, Mute, Loop, ThumbUp, ThumbDown,
-    Library
+    Library, Grid, Spark, Resume, Clock
 }
 
 /** Icons that point "backwards" and must be mirrored in right-to-left layouts. */
@@ -61,6 +61,10 @@ fun NIcon(ic: Ic, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) 
             Ic.Movies -> { rr(3f, 4f, 18f, 16f, 3.5f); poly(10f, 9f, 15.5f, 12f, 10f, 15f, close = true) }
             Ic.Series -> { line(9.5f, 6f, 21f, 6f); line(9.5f, 12f, 21f, 12f); line(9.5f, 18f, 21f, 18f); dot(4.5f, 6f, 1.4f); dot(4.5f, 12f, 1.4f); dot(4.5f, 18f, 1.4f) }
             Ic.Library -> { line(5f, 4.5f, 5f, 19.5f); line(10f, 4.5f, 10f, 19.5f); line(14.5f, 5f, 18.8f, 19.3f) }
+            Ic.Grid -> { rr(4f, 4f, 6.5f, 6.5f, 1.8f); rr(13.5f, 4f, 6.5f, 6.5f, 1.8f); rr(4f, 13.5f, 6.5f, 6.5f, 1.8f); rr(13.5f, 13.5f, 6.5f, 6.5f, 1.8f) }
+            Ic.Spark -> { poly(11f, 4f, 13f, 10f, 19f, 12f, 13f, 14f, 11f, 20f, 9f, 14f, 3f, 12f, 9f, 10f, close = true); line(19f, 3f, 19f, 7f); line(17f, 5f, 21f, 5f) }
+            Ic.Resume -> { ring(12f, 12f, 9f); poly(10f, 8.5f, 15.5f, 12f, 10f, 15.5f, close = true) }
+            Ic.Clock -> { ring(12f, 12f, 9f); poly(12f, 7f, 12f, 12f, 15.5f, 14f) }
             Ic.Guide -> { rr(3f, 5f, 18f, 16f, 3f); line(3f, 10f, 21f, 10f); line(8f, 3f, 8f, 7f); line(16f, 3f, 16f, 7f) }
             Ic.Rec -> { ring(12f, 12f, 9f); dot(12f, 12f, 4.2f) }
             Ic.Settings -> {
