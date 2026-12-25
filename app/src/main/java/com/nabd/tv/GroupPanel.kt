@@ -62,7 +62,7 @@ internal fun GroupPanel(vm: AppViewModel, d: Device, shown: Int, modifier: Modif
     var under by remember(vm.tab) { mutableStateOf<String?>(null) }     // shortcut under the remote
     Column(modifier.glassCapsule(RoundedCornerShape(28.dp)).padding(horizontal = 8.dp)) {
         Row(
-            Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(Bg.copy(alpha = 0.35f)).padding(5.dp),
+            Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(if (Ui.dark) Bg.copy(alpha = 0.35f) else SurfHigh).padding(5.dp),
             horizontalArrangement = Arrangement.SpaceAround
         ) {
             shortcuts.forEach { g ->

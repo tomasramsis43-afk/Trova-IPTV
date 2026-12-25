@@ -223,9 +223,9 @@ private fun UpcomingInfo(vm: AppViewModel, u: UpcomingItem, det: UpcomingDetail?
     Column {
         // kind, rating and release date are already on the picture, so they are not repeated here
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            days?.let { MetaChip("⏰ " + releaseIn(it), fg = Color(0xFFFFD27A), bg = Color(0x33FFB74D)) }
-            det?.runtimeMin?.let { MetaChip(tr(R.string.upcoming_runtime, it)) }
-            det?.genres?.forEach { MetaChip(it) }
+            days?.let { PageChip("⏰ " + releaseIn(it), Accent2) }
+            det?.runtimeMin?.let { PageChip(tr(R.string.upcoming_runtime, it)) }
+            det?.genres?.forEach { PageChip(it) }
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -140,7 +140,8 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
 
 /** Glass surface of the side menu and the category panel; the darker layer keeps what is on it readable over bright artwork. */
 internal fun Modifier.glassCapsule(shape: Shape): Modifier =
-    clip(shape).background(Bg.copy(alpha = 0.55f)).background(Ink.copy(alpha = 0.10f)).border(1.dp, Ink.copy(alpha = 0.18f), shape)
+    if (Ui.dark) clip(shape).background(Bg.copy(alpha = 0.55f)).background(Ink.copy(alpha = 0.10f)).border(1.dp, Ink.copy(alpha = 0.18f), shape)
+    else clip(shape).background(Color.White.copy(alpha = 0.90f)).border(1.dp, Ink.copy(alpha = 0.12f), shape)
 
 /** Rounded glass strip that holds one group of buttons. */
 @Composable

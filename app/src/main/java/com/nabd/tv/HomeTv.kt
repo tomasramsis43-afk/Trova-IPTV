@@ -122,7 +122,7 @@ internal fun TvBackdrop(vm: AppViewModel, c: Channel, wash: () -> Float = { 1f }
 internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLines: Int) {
     val kind = kindOf(c)
     Column(Modifier.widthIn(max = 480.dp)) {
-        TitleLogo(c.name, kind, null, height = 64.dp) {
+        TitleLogo(c.name, kind, null, height = 64.dp, onLight = !Ui.dark) {
             Text(c.name, fontSize = 36.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = if (plotLines > 2) 2 else 1, overflow = TextOverflow.Ellipsis)
         }
         val rating = (if (vm.store.tmdbKey.isNotBlank()) info?.rating else info?.rating?.takeIf { it.isNotBlank() } ?: ratingBadge(c))
