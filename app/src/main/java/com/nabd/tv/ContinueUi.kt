@@ -53,12 +53,12 @@ import androidx.tv.material3.Text
  * (touch) or the long-press menu (TV remote). Movies show their backdrop (poster as a fallback).
  */
 @Composable
-fun ContinueRow(vm: AppViewModel, d: Device, items: List<ContinueItem>, start: Dp, end: Dp, modifier: Modifier = Modifier, cardWidth: Dp? = null, onFocused: (String) -> Unit = {}) {
+fun ContinueRow(vm: AppViewModel, d: Device, title: String, items: List<ContinueItem>, start: Dp, end: Dp, modifier: Modifier = Modifier, cardWidth: Dp? = null, onFocused: (String) -> Unit = {}) {
     if (items.isEmpty()) return
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = start, end = end, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr(R.string.shelf_continue), fontSize = if (d.tv) 19.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink,
+                title, fontSize = if (d.tv) 19.sp else 15.sp, fontWeight = FontWeight.Bold, color = Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
             )
             if (!d.tv) Text("${items.size}", fontSize = 12.sp, color = TextMuted)
@@ -71,6 +71,17 @@ fun ContinueRow(vm: AppViewModel, d: Device, items: List<ContinueItem>, start: D
                 ContinueCard(vm, d, it, Modifier.width(cardWidth ?: (d.shelfPoster * 1.5f)), { contBeside(items, i) }, onFocused)
             }
         }
+    }
+}
+
+/** Continue watching as the rows shown on Home: series and movies apart, a row only when it has something in it. */
+@Composable
+internal fun continueRows(items: List<ContinueItem>): List<Pair<String, List<ContinueItem>>> {
+    val series = tr(R.string.shelf_continue_series)
+    val movies = tr(R.string.shelf_continue_movies)
+    return remember(items, series, movies) {
+        val (s, m) = items.partition { it.kind == Kind.Series }
+        listOf(series to s, movies to m).filter { it.second.isNotEmpty() }
     }
 }
 

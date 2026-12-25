@@ -411,6 +411,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var homeFocus by mutableStateOf<Channel?>(null)
     /** TV home shows one row at a time: index of the visible row (continue-watching first, then the shelves). Survives opening a title. */
     var homeRow by mutableIntStateOf(0)
+    /** How many rows stood above the shelves when [homeRow] was set; -1 before the home was shown. */
+    @JvmField internal var homeLead = -1
     var homeInfo by mutableStateOf<VodInfo?>(null); internal set
     var homeInfoUrl: String? = null; internal set
 

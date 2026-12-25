@@ -17,6 +17,13 @@ object FocusRules {
         return lastKey == toMenu && ageMs in 0..KEY_WINDOW_MS
     }
 
+    /** Whether the side menu is open after [key] was pressed on it. Back keeps the state: its own handler closes an open menu. */
+    fun menuOpenAfterKey(key: Int, open: Boolean, rtl: Boolean): Boolean = when (key) {
+        if (rtl) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT -> false
+        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> open
+        else -> true
+    }
+
     /** Keys of the cards beside card [i] in a list of [size]: the next one first, then the previous one. */
     fun neighbours(i: Int, size: Int, key: (Int) -> String): List<String> =
         listOf(i + 1, i - 1).filter { it in 0 until size }.map(key)

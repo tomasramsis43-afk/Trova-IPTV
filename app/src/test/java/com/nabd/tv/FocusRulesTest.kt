@@ -20,6 +20,14 @@ class FocusRulesTest {
         assertFalse(FocusRules.menuAskedFor(KeyEvent.KEYCODE_DPAD_RIGHT, FocusRules.KEY_WINDOW_MS + 1, rtl = true))
     }
 
+    @Test fun arrowTowardsThePageClosesTheMenuAndBackLeavesItToItsHandler() {
+        assertFalse(FocusRules.menuOpenAfterKey(KeyEvent.KEYCODE_DPAD_LEFT, open = true, rtl = true))
+        assertFalse(FocusRules.menuOpenAfterKey(KeyEvent.KEYCODE_DPAD_RIGHT, open = true, rtl = false))
+        assertTrue(FocusRules.menuOpenAfterKey(KeyEvent.KEYCODE_DPAD_DOWN, open = false, rtl = true))
+        assertTrue(FocusRules.menuOpenAfterKey(KeyEvent.KEYCODE_BACK, open = true, rtl = true))
+        assertFalse(FocusRules.menuOpenAfterKey(KeyEvent.KEYCODE_BACK, open = false, rtl = true))
+    }
+
     @Test fun neighboursAreTheNextThenThePreviousCard() {
         val k = { i: Int -> "k$i" }
         assertEquals(listOf("k2", "k0"), FocusRules.neighbours(1, 3, k))
