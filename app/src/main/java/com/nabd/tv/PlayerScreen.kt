@@ -51,20 +51,16 @@ fun PlayerScreen(vm: AppViewModel) {
     val rt = remember { PlayerRuntime() }
 
     val seriesKey = if (vod && kindOf(ch) == Kind.Series) vm.detail?.url else null
-    val introEnd = seriesKey?.let { store.introEnd(it) } ?: 0L
     // Automatic windows (AniSkip for anime, TheIntroDB for movies / other series): intro, recap and credits.
-    // A manually saved intro end still wins over them.
     val skipSegsState = remember(ch.url) { mutableStateOf<List<AniIntro>>(emptyList()) }
     val skipSegs = skipSegsState.value
-    val manualSkip = introEnd > 0 && ui.position < introEnd - 1_500L && vod
-    val autoSeg: AniIntro? = if (manualSkip || !vod) null else skipSegs.firstOrNull { sg ->
+    val autoSeg: AniIntro? = if (!vod) null else skipSegs.firstOrNull { sg ->
         ui.position >= sg.startMs - 2_000L &&
             if (sg.endMs < 0) ui.duration > 0 && ui.position < ui.duration - 3_000L else ui.position < sg.endMs - 1_500L
     }
-    val showSkip = manualSkip || autoSeg != null
+    val showSkip = autoSeg != null
     // Credits that run to the end jump to the very end, so the normal next-episode / end card flow starts.
     val skipTarget: Long = when {
-        manualSkip -> introEnd
         autoSeg == null -> 0L
         autoSeg.endMs < 0 -> maxOf(ui.duration - 500L, 0L)
         ui.duration > 0 -> minOf(autoSeg.endMs, ui.duration - 500L)
@@ -83,7 +79,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
     val core = PlayerCore(
         vm, ctx, ch, store, live, vod, dev, ui, feedback, act, am, vprefs, thumbnails, chRef, chUrlState, seriesRef,
-        seriesKey, introEnd, rKey, player, rt, skipSegsState, autoSeg, manualSkip, showSkip, skipTarget, skipLabel
+        seriesKey, rKey, player, rt, skipSegsState, autoSeg, showSkip, skipTarget, skipLabel
     )
 
     val subPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -114,14 +110,13 @@ fun PlayerScreen(vm: AppViewModel) {
         PlayerStatusLayers(ui, vm, actions, feedback, showSkip, skipLabel) { doSkip() }
 
         PlayerControlLayers(ui, store, vm, actions, player, chRef, live, vod, dev, seriesKey, thumbnails,
-            timelineFocus, playFocus, popupState, popupSubState) { openSheet(it) }
+            timelineFocus, playFocus, popupState, popupSubState)
 
         if (ui.panel && live && !vm.inPip) {
             ChannelPanel(vm, chRef.value, { ui.panel = false; runCatching { rootFocus.requestFocus() } }, Modifier.align(Alignment.CenterStart))
         }
 
         PlayerEndLayers(ui, store, vm, actions, player, chRef, nextFocus, endFocus)
-        PlayerSheetHost(ui, store, vm, actions, player, chRef, live, introEnd, seriesKey, rootFocus)
         }
     }
 }

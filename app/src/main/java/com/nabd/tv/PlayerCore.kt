@@ -74,13 +74,11 @@ internal class PlayerCore(
     val chUrlState: State<String>,
     val seriesRef: State<String?>,
     val seriesKey: String?,
-    val introEnd: Long,
     val rKey: String,
     val player: ExoPlayer,
     val rt: PlayerRuntime,
     val skipSegsState: MutableState<List<AniIntro>>,
     val autoSeg: AniIntro?,
-    val manualSkip: Boolean,
     val showSkip: Boolean,
     val skipTarget: Long,
     val skipLabel: Int
@@ -120,9 +118,10 @@ internal class PlayerCore(
     var popup by popupState
     var popupSub by popupSubState
 
-    fun openSheet(tab: PlayerTab) {
-        ui.sheet = tab
-        ui.sheetRev++
+    /** Shows the controls with the small menu open (Right in live TV, the Menu key, a long press). */
+    fun openMenu() {
+        popupSub = null
+        popup = PopupKind.Settings
         ui.overlay = true
         ui.ping++
     }
@@ -143,17 +142,16 @@ internal class PlayerCore(
         ui.seekHudRev++
     }
 
-    /** Jumps over the window the skip button is showing (manual intro end, or an automatic intro / recap / credits window). */
+    /** Jumps over the window the skip button is showing (intro, recap or credits). */
     fun doSkip() {
         if (skipTarget <= 0L) return
         player.seekTo(skipTarget)
         ui.position = skipTarget
         hud(
             S(
-                when {
-                    manualSkip -> R.string.a_53d04dc8
-                    autoSeg?.kind == SkipKind.Recap -> R.string.skipped_recap
-                    autoSeg?.kind == SkipKind.Credits -> R.string.skipped_credits
+                when (autoSeg?.kind) {
+                    SkipKind.Recap -> R.string.skipped_recap
+                    SkipKind.Credits -> R.string.skipped_credits
                     else -> R.string.a_53d04dc8
                 }
             )

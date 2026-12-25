@@ -40,33 +40,22 @@ enum class DecoderMode(@StringRes val labelRes: Int) {
 @OptIn(UnstableApi::class)
 enum class AspectMode(@StringRes val labelRes: Int) {
     Fit(R.string.a_72c919d5),
-    Smart(R.string.a_72429e55),
     Fill(R.string.a_57b70fa3),
-    Stretch(R.string.a_77fa7c87),
-    Ratio16x9(R.string.ratio_16_9),
-    Ratio4x3(R.string.ratio_4_3),
-    Crop(R.string.a_1afb1274);
+    Stretch(R.string.a_77fa7c87);
 
     val label: String get() = S(labelRes)
 
 
     val resizeMode: Int
         get() = when (this) {
-            Fill, Crop -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            Fill -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-        }
-
-    /** When set, the video is placed inside a forced-ratio box (letterboxed) instead of the full screen. */
-    val forcedRatio: Float?
-        get() = when (this) {
-            Ratio16x9 -> 16f / 9f
-            Ratio4x3 -> 4f / 3f
-            else -> null
+            Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
 
     companion object {
-        fun of(key: String?): AspectMode = entries.firstOrNull { it.name == key } ?: Fit
+        /** Older versions had more modes: "Crop" was the same as Fill, the others fall back to the full picture. */
+        fun of(key: String?): AspectMode = if (key == "Crop") Fill else entries.firstOrNull { it.name == key } ?: Fit
     }
 }
 
@@ -113,8 +102,8 @@ enum class UpDownAction(@StringRes val labelRes: Int) {
 /** An external subtitle file copied into the app, plus the encoding used to decode it. */
 data class ExternalSubtitle(val path: String, val name: String, val encoding: String = "auto")
 
-/** All selectable speeds, from very slow to very fast. */
-val PLAYER_SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f, 4f)
+/** All selectable speeds. */
+val PLAYER_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 /** All selectable seek steps in seconds. */
 val SEEK_INTERVALS = listOf(5, 10, 15, 30, 60)

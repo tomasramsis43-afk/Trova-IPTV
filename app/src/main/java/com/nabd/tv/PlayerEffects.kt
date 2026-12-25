@@ -38,7 +38,7 @@ internal fun PlayerCore.InitialEffects() {
         if (popup != null) { popupWasOpen = true; return@LaunchedEffect }
         if (!popupWasOpen) return@LaunchedEffect
         popupWasOpen = false
-        if (ui.overlay && ui.sheet == null && !ui.panel && !ui.locked && dev.tv) {
+        if (ui.overlay && !ui.panel && !ui.locked && dev.tv) {
             runCatching { if (!live && ui.duration > 0) timelineFocus.focusWhenReady() else playFocus.focusWhenReady() }
         }
     }
@@ -51,12 +51,11 @@ internal fun PlayerCore.InitialEffects() {
     }
 
     LaunchedEffect(ch.url) {
-        ui.zoom = 1f; ui.panX = 0f; ui.panY = 0f; ui.rotation = 0
-        ui.abStart = -1L; ui.abEnd = -1L
+        ui.zoom = 1f; ui.panX = 0f; ui.panY = 0f
     }
 
     // Automatic windows. Anime episodes: AniSkip first; other series and movies: TheIntroDB (needs the TMDB key).
-    // Silent on any failure, and a manually saved intro end still takes priority.
+    // Silent on any failure.
     LaunchedEffect(ch.url, seriesKey) {
         skipSegs = emptyList()
         if (!vod) return@LaunchedEffect
@@ -77,12 +76,10 @@ internal fun PlayerCore.InitialEffects() {
             0 -> AspectMode.Fit
             1 -> AspectMode.Fill
             2 -> AspectMode.Stretch
-            3 -> AspectMode.Smart
             else -> null
         }
         val saved = runCatching { vprefs.getString(rKey, null) }.getOrNull()
         ui.aspect = saved?.let { AspectMode.of(it) } ?: legacyMode ?: AspectMode.of(store.defaultAspect)
-        ui.loop = store.loopByDefault
         ui.seekInterval = store.seekInterval
         ui.subOn = store.subEnabled
     }
@@ -203,7 +200,6 @@ internal fun PlayerCore.EngineEffects() {
                 }
                 ui.videoW = size.width
                 ui.videoH = size.height
-                ui.videoAr = if (size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) { ui.playing = isPlaying }
@@ -323,9 +319,7 @@ internal fun PlayerCore.EngineEffects() {
                         }
                     }
                     Player.STATE_ENDED -> {
-                        if (ui.loop && !live) {
-                            player.seekTo(0L); player.playWhenReady = true
-                        } else if (vod) {
+                        if (vod) {
                             vm.saveProgress(chRef.value, player.duration, player.duration)
                             if (ui.sleepEnd) {
                                 ui.sleepEnd = false
@@ -434,15 +428,7 @@ internal fun PlayerCore.EngineEffects() {
             ui.volumeMax = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             ui.activeCue = if (ui.extCues.isNotEmpty() && ui.subOn && store.subEnabled)
                 SubtitleParser.active(ui.extCues, ui.position, store.subDelayMs) else null
-            if (ui.abStart >= 0 && ui.abEnd > ui.abStart && ui.position >= ui.abEnd) player.seekTo(ui.abStart)
             delay(200)
-        }
-    }
-
-    LaunchedEffect(ui.sheet, ui.stats, player) {
-        while (true) {
-            if (ui.sheet == PlayerTab.Info || ui.stats) ui.infoText = playbackStats(player)
-            delay(1_000)
         }
     }
 }
@@ -547,24 +533,26 @@ internal fun PlayerCore.SessionEffects() {
         if (ui.lockHint) { delay(1_400); ui.lockHint = false }
     }
 
-    LaunchedEffect(ui.ping, ui.overlay, ui.panel, ui.sheet, ui.locked, ui.error, ui.resumeAt, ui.nextEp, ui.showJump, vm.playMode) {
-        if (ui.overlay && ui.sheet == null && !ui.panel && !ui.locked && ui.error == null &&
-            ui.resumeAt <= 0L && !ui.showJump && ui.nextEp == null
+    // An open menu keeps the controls up: reading a list must not close it.
+    LaunchedEffect(ui.ping, ui.overlay, ui.panel, popup, ui.locked, ui.error, ui.resumeAt, ui.nextEp, vm.playMode) {
+        if (ui.overlay && popup == null && !ui.panel && !ui.locked && ui.error == null &&
+            ui.resumeAt <= 0L && ui.nextEp == null
         ) {
             delay(if (dev.tv) 7_000L else if (vod) 5_000L else 3_500L)
-            if (ui.overlay && ui.sheet == null && !ui.panel && !ui.locked && ui.error == null &&
-                ui.resumeAt <= 0L && !ui.showJump && ui.nextEp == null && !(!live && !player.playWhenReady)
+            if (ui.overlay && popup == null && !ui.panel && !ui.locked && ui.error == null &&
+                ui.resumeAt <= 0L && ui.nextEp == null && !(!live && !player.playWhenReady)
             ) ui.overlay = false
         }
     }
 
-    LaunchedEffect(ui.overlay, ui.sheet, ui.panel, dev.tv, ui.duration > 0) {
-        if (ui.overlay && ui.sheet == null && !ui.panel && !ui.locked && dev.tv) {
+    LaunchedEffect(ui.overlay, ui.panel, dev.tv, ui.duration > 0) {
+        if (ui.overlay && !ui.panel && !ui.locked && dev.tv) {
             delay(60)
+            if (popup != null) return@LaunchedEffect   // the menu opened together with the controls and has the focus
             // Movies / episodes: land on the timeline so Left/Right scrub immediately.
             // Live: land on Play / Pause; Up / Down stay for changing the channel, the rewind / live buttons sit beside it.
             runCatching { if (!live && ui.duration > 0) timelineFocus.requestFocus() else playFocus.requestFocus() }
-        } else if (!ui.overlay && ui.sheet == null && !ui.panel && ui.nextEp == null && !ui.ended && ui.resumeAt <= 0L && ui.error == null) {
+        } else if (!ui.overlay && !ui.panel && ui.nextEp == null && !ui.ended && ui.resumeAt <= 0L && ui.error == null) {
             // Controls hid while a button had focus: hand the keys back to the player.
             runCatching { rootFocus.requestFocus() }
         }
@@ -606,6 +594,9 @@ internal fun PlayerCore.SessionEffects() {
     KeepScreenOn()
 
     var lastBackAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(lastBackAt) {
+        if (ui.exitHint) { delay(BACK_EXIT_WINDOW_MS); ui.exitHint = false }
+    }
     BackHandler {
         when {
             // One press closes ONE open layer; with nothing open it leaves. The resume prompt, the next-episode card,
@@ -614,8 +605,6 @@ internal fun PlayerCore.SessionEffects() {
                 if (popupSub != null) popupSub = null else popup = null
                 runCatching { timelineFocus.requestFocus() }
             }
-            ui.sheet != null -> { ui.sheet = null; ui.sheetRev++; runCatching { rootFocus.requestFocus() } }
-            ui.showJump -> ui.showJump = false
             ui.panel -> { ui.panel = false; runCatching { rootFocus.requestFocus() } }
             ui.locked -> { ui.lockHint = true; hud(S(R.string.a_8d3dacb8)) }
             ui.overlay && dev.tv && ui.error == null && !ui.ended -> { ui.overlay = false; runCatching { rootFocus.requestFocus() } }
@@ -623,7 +612,7 @@ internal fun PlayerCore.SessionEffects() {
             else -> {
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastBackAt <= BACK_EXIT_WINDOW_MS) vm.stop()
-                else { lastBackAt = now; hud(S(R.string.player_back_again)) }
+                else { lastBackAt = now; ui.exitHint = true }
             }
         }
     }

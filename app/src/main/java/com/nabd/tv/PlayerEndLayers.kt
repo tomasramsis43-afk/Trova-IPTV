@@ -25,7 +25,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 
-/** Cards drawn over the video: next episode, end of playback, resume, error, time jump. */
+/** Cards drawn over the video: next episode, end of playback, resume, error. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun BoxScope.PlayerEndLayers(
@@ -91,15 +91,6 @@ internal fun BoxScope.PlayerEndLayers(
             onExit = { vm.stop() }
         )
     }
-
-    if (ui.showJump && !vm.inPip) {
-        TimeJumpDialog(
-            current = ui.position,
-            duration = ui.duration,
-            onJump = actions.jumpTo,
-            onDismiss = { ui.showJump = false }
-        )
-    }
 }
 
 private const val NEXT_EP_MS = 5_000L      // keep in step with the auto-next delay in PlayerEffects
@@ -142,56 +133,6 @@ private fun NextEpisodeCard(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayerPill(S(R.string.play), Modifier.weight(1f), filled = true, focusRequester = nextFocus, onClick = onPlay)
             PlayerPill(S(R.string.a_e776b020), Modifier.weight(1f), filled = true, onClick = onCancel)
-        }
-    }
-}
-
-/** Hosts the player's settings sheet. */
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-internal fun PlayerSheetHost(
-    ui: PlayerUiState,
-    store: Store,
-    vm: AppViewModel,
-    actions: PlayerActions,
-    player: ExoPlayer,
-    chRef: State<Channel>,
-    live: Boolean,
-    introEnd: Long,
-    seriesKey: String?,
-    rootFocus: FocusRequester,
-) {
-    ui.sheet?.let { tab ->
-        key(ui.sheetRev) {
-            PlayerSheet(
-                ui = ui,
-                store = store,
-                vm = vm,
-                actions = actions,
-                player = player,
-                ch = chRef.value,
-                live = live,
-                introEnd = introEnd,
-                canSaveIntro = seriesKey != null,
-                onClose = { ui.sheet = null; ui.sheetRev++; runCatching { rootFocus.requestFocus() } },
-                onSaveIntro = {
-                    seriesKey?.let { k ->
-                        store.setIntroEnd(k, player.currentPosition)
-                        vm.say(S(R.string.a_8b16f482))
-                    }
-                },
-                onClearIntro = { seriesKey?.let { vm.store.setIntroEnd(it, 0L); vm.say(S(R.string.a_3ede4634)) } },
-                onRewindLive = { sec -> rewindLive(vm, player, chRef.value.url, sec) },
-                onLiveEdge = { player.seekToDefaultPosition(); player.playWhenReady = true; ui.ping++ },
-                onAlternatives = {
-                    val alts = vm.alternativesOf(chRef.value)
-                    if (alts.isEmpty()) vm.say(S(R.string.a_174d0794))
-                    else vm.menu = com.nabd.tv.MenuRequest(
-                        S(R.string.a_e33cb38d),
-                        alts.map { a -> (a.name + " · " + vm.health.state(a.url).name) to { vm.useAlternative(a) } }
-                    )
-                }
-            )
         }
     }
 }

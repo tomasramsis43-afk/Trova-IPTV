@@ -201,8 +201,8 @@ class Store(private val ctx: Context) {
 
     /** Playback speed applied when a title starts. */
     var defaultSpeed: Float
-        get() = p.getFloat("pl_speed", 1f).coerceIn(0.25f, 4f)
-        set(v) = p.edit().putFloat("pl_speed", v.coerceIn(0.25f, 4f)).apply()
+        get() = p.getFloat("pl_speed", 1f).coerceIn(0.5f, 2f)
+        set(v) = p.edit().putFloat("pl_speed", v.coerceIn(0.5f, 2f)).apply()
 
     /** Default video scaling mode (see [AspectMode]). */
     var defaultAspect: String
@@ -228,9 +228,6 @@ class Store(private val ctx: Context) {
         get() = p.getBoolean("pl_autoSkipCredits", false)
         set(v) = p.edit().putBoolean("pl_autoSkipCredits", v).apply()
 
-    var loopByDefault: Boolean
-        get() = p.getBoolean("pl_loop", false)
-        set(v) = p.edit().putBoolean("pl_loop", v).apply()
 
     /** Ask before resuming, always resume, or never resume. */
     var resumeMode: String
@@ -326,24 +323,6 @@ class Store(private val ctx: Context) {
     var gesturesEnabled: Boolean
         get() = p.getBoolean("pl_gestures", true)
         set(v) = p.edit().putBoolean("pl_gestures", v).apply()
-    var gestureSeek: Boolean
-        get() = p.getBoolean("pl_gSeek", true)
-        set(v) = p.edit().putBoolean("pl_gSeek", v).apply()
-    var gestureBrightness: Boolean
-        get() = p.getBoolean("pl_gBright", true)
-        set(v) = p.edit().putBoolean("pl_gBright", v).apply()
-    var gestureVolume: Boolean
-        get() = p.getBoolean("pl_gVolume", true)
-        set(v) = p.edit().putBoolean("pl_gVolume", v).apply()
-    var gestureDoubleTap: Boolean
-        get() = p.getBoolean("pl_gDouble", true)
-        set(v) = p.edit().putBoolean("pl_gDouble", v).apply()
-    var gesturePinch: Boolean
-        get() = p.getBoolean("pl_gPinch", true)
-        set(v) = p.edit().putBoolean("pl_gPinch", v).apply()
-    var gesturePan: Boolean
-        get() = p.getBoolean("pl_gPan", true)
-        set(v) = p.edit().putBoolean("pl_gPan", v).apply()
     /** 0.6 = calm, 1.0 = normal, 1.6 = very responsive. */
     var gestureSensitivity: Float
         get() = p.getFloat("pl_gSens", 1f).coerceIn(0.6f, 1.6f)
@@ -650,10 +629,6 @@ class Store(private val ctx: Context) {
     private fun today() = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
     fun watchedSeconds(): Int = p.getInt("watched_${today()}", 0)
     fun addWatched(sec: Int) = p.edit().putInt("watched_${today()}", watchedSeconds() + sec).apply()
-
-    /* ---------- learned intro end (ms) per series ---------- */
-    fun introEnd(seriesKey: String): Long = p.getLong("intro_$seriesKey", 0L)
-    fun setIntroEnd(seriesKey: String, ms: Long) = p.edit().putLong("intro_$seriesKey", ms).apply()
 
     /* ---------- audio / subtitle language chosen per series (applied to its next episodes) ---------- */
     fun seriesAudioLang(seriesKey: String): String = p.getString("sAud_$seriesKey", "") ?: ""
