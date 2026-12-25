@@ -70,8 +70,8 @@ data class Device(val form: FormFactor, val widthDp: Int, val heightDp: Int) {
     }
 
     /**
-     * TV home: height of the name / facts / buttons area above the visible row. The row, its captions and the glimpse of the
-     * next one need ~246dp; on bigger screens the extra height is shared.
+     * TV home: height of the name / facts / buttons area above the visible row. The row and its captions
+     * need ~246dp; on bigger screens the extra height is shared.
      */
     val oneRowHeroHeight: Dp get() = minOf(heightDp * 0.54f, heightDp - 246f).dp.coerceIn(150.dp, 440.dp)
 
