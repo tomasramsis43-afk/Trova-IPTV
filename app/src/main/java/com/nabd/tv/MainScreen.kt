@@ -266,7 +266,7 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
         }
     }
 
-    val contItems = vm.continueItems
+    val contRows = continueRows(vm.continueItems)
     LaunchedEffect(vm.epg) { while (true) { vm.refreshMatches(); kotlinx.coroutines.delay(5 * 60_000L) } }
     if (d.tv) {
         // Feed the details that arrived for THIS title into the shared poster/backdrop store.
@@ -276,7 +276,7 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
             vm.upcomingSeries.takeIf { it.isNotEmpty() }?.let { tr(R.string.upcoming_series) to it }
         )
         // One row at a time under the title; Up / Down swap the row (see OneRowHome).
-        TvHome(vm, d, focus, inset) { m -> OneRowHome(vm, d, shelves, contItems, up, vm.matches, m) }
+        TvHome(vm, d, focus, inset) { m -> OneRowHome(vm, d, shelves, contRows, up, vm.matches, m) }
         return
     }
 
@@ -322,7 +322,7 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
             verticalArrangement = Arrangement.spacedBy(if (d.tv) 34.dp else 24.dp),   // one gap between every row on Home (continue / trending / new / favourites ...)
             contentPadding = PaddingValues(bottom = 28.dp)
         ) {
-            if (contItems.isNotEmpty()) item(key = "continue-row") { ContinueRow(vm, d, contItems, edge.start, edge.end) }
+            items(contRows, key = { "continue|" + it.first }) { (title, list) -> ContinueRow(vm, d, title, list, edge.start, edge.end) }
             if (vm.matches.isNotEmpty()) item(key = "matches-row") { MatchesRow(vm, d, vm.matches, edge.start, edge.end) }
             items(shelves, key = { it.title }) { s ->
                 Column {
@@ -365,23 +365,32 @@ private fun HomeTab(vm: AppViewModel, d: Device, inset: Dp) {
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: List<ContinueItem>, up: List<Pair<String, List<UpcomingItem>>>, matches: List<Matches.Match>, modifier: Modifier) {
+private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: List<Pair<String, List<ContinueItem>>>, up: List<Pair<String, List<UpcomingItem>>>, matches: List<Matches.Match>, modifier: Modifier) {
     val edge = edgePad(d)
-    val hasCont = cont.isNotEmpty()
     val hasMatches = matches.isNotEmpty()
-    val lead = (if (hasCont) 1 else 0) + (if (hasMatches) 1 else 0)   // continue, then today's matches, then the shelves
-    val matchesIdx = if (hasCont) 1 else 0
+    val matchesIdx = cont.size
+    val lead = cont.size + (if (hasMatches) 1 else 0)     // continue (series, movies), then today's matches, then the shelves
     val base = shelves.size + lead                        // the "coming soon" rows come after them
     val count = base + up.size
     if (count == 0) return
+    val lastKey = remember { HashMap<Int, String>() }
+    var shown by remember { mutableIntStateOf(vm.homeRow.coerceIn(0, count - 1)) }   // the row on screen (changes only while it is faded out)
+    // A row appeared or went away above the shelves (first movie started, last one finished): stay on the same shelf.
+    if (vm.homeLead != lead) {
+        val by = lead - vm.homeLead
+        if (vm.homeLead >= 0 && vm.homeRow > 0 && vm.homeRow >= vm.homeLead) {
+            vm.homeRow = (vm.homeRow + by).coerceIn(0, count - 1)
+            shown = vm.homeRow
+            lastKey.clear()
+        }
+        vm.homeLead = lead
+    }
     val idx = vm.homeRow.coerceIn(0, count - 1)
     fun shelfAt(i: Int): Shelf? = if (i < lead) null else shelves.getOrNull(i - lead)
     fun firstKeyOf(i: Int): String? = shelfAt(i)?.let { sh -> sh.items.firstOrNull()?.let { sh.title + "|" + it.url + it.id } }
 
     val rowFocus = remember { FocusRequester() }
     val pendingFocus = remember { BooleanArray(1) }
-    val lastKey = remember { HashMap<Int, String>() }
-    var shown by remember { mutableIntStateOf(idx) }       // the row on screen (changes only while it is faded out)
     val fade = remember { Animatable(1f) }
 
     // Entry point for "go to the content" from the header / after returning from a title.
@@ -430,10 +439,12 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             } else if (hasMatches && s == matchesIdx) {
                 Column(Modifier.padding(top = 8.dp)) { MatchesRow(vm, d, matches, edge.start, edge.end, cardW) }
             } else if (shelf == null) {
-                ContinueRow(vm, d, cont, edge.start, edge.end, Modifier.padding(top = 8.dp), cardW) { k ->
+                val (contTitle, contList) = cont[s]
+                // key: each row keeps its own scroll position instead of inheriting the other one's.
+                key(contTitle) { ContinueRow(vm, d, contTitle, contList, edge.start, edge.end, Modifier.padding(top = 8.dp), cardW) { k ->
                     lastKey[s] = k
-                    cont.firstOrNull { contKey(it) == k }?.let { vm.homeFocus = it.titleChannel() }
-                }
+                    contList.firstOrNull { contKey(it) == k }?.let { vm.homeFocus = it.titleChannel() }
+                } }
             } else {
                 Column(Modifier.padding(top = 8.dp)) {
                     Row(
@@ -462,7 +473,7 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             when {
                 n >= base -> up[n - base].first
                 hasMatches && n == matchesIdx -> tr(R.string.matches_today)
-                shelfAt(n) == null -> tr(R.string.shelf_continue)
+                shelfAt(n) == null -> cont[n].first
                 else -> shelfAt(n)?.title
             }
         }
@@ -470,7 +481,7 @@ private fun OneRowHome(vm: AppViewModel, d: Device, shelves: List<Shelf>, cont: 
             val n = idx + 1
             val art = remember(n, shelves, cont, lead) {
                 if (n >= base || (hasMatches && n == matchesIdx)) emptyList()
-                else shelfAt(n)?.items?.take(7) ?: cont.take(7).map { it.titleChannel() }
+                else shelfAt(n)?.items?.take(7) ?: cont[n].second.take(7).map { it.titleChannel() }
             }
             PeekRow(vm, d, nextTitle, art, cardW, Modifier.align(Alignment.BottomStart))
         }

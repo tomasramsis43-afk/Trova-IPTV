@@ -60,7 +60,8 @@
     <string name="profiles_hint">لكل ملف مفضلاته وسجل مشاهدته وإعداداته الخاصة</string>
     <string name="kids">أطفال</string>
     <string name="pip_unsupported">الجهاز لا يدعم النافذة العائمة</string>
-    <string name="shelf_continue">استكمال المشاهدة</string>
+    <string name="shelf_continue_series">استكمال المشاهدة · مسلسلات</string>
+    <string name="shelf_continue_movies">استكمال المشاهدة · أفلام</string>
     <string name="shelf_new_movies">أحدث الأفلام</string>
     <string name="shelf_new_episodes">حلقات جديدة</string>
     <string name="shelf_new_series">أحدث المسلسلات</string>
