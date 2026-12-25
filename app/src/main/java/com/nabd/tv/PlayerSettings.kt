@@ -85,20 +85,6 @@ enum class OrientationPref(@StringRes val labelRes: Int) {
     }
 }
 
-/** Up/Down behaviour on a TV remote while the player controls are hidden. */
-enum class UpDownAction(@StringRes val labelRes: Int) {
-    Volume(R.string.a_beb4436d),
-    Menu(R.string.a_90ca90ee),
-    Channels(R.string.a_b7e9d917);
-
-    val label: String get() = S(labelRes)
-
-
-    companion object {
-        fun of(key: String?): UpDownAction = entries.firstOrNull { it.name == key } ?: Volume
-    }
-}
-
 /** An external subtitle file copied into the app, plus the encoding used to decode it. */
 data class ExternalSubtitle(val path: String, val name: String, val encoding: String = "auto")
 

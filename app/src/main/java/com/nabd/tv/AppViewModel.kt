@@ -44,7 +44,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Localised string for non-composable code. */
     fun tx(@androidx.annotation.StringRes id: Int, vararg a: Any): String = Lang.str(ctx, id, *a)
     val store = Store(app)
-    init { Logos.enabled = store.titleLogos }
     val repo = Repo(app, store)
     val parental = Parental(store)
     val health = HealthChecker(repo, store)
@@ -179,8 +178,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun applyHidePosterTitles(v: Boolean) { hidePosterTitles = v; store.hidePosterTitles = v }
     var sideNavOn by mutableStateOf(store.sideNav); internal set
     fun applySideNav(v: Boolean) { sideNavOn = v; store.sideNav = v }
-    var heroRotate by mutableStateOf(store.heroRotate); internal set
-    fun applyHeroRotate(v: Boolean) { heroRotate = v; store.heroRotate = v }
 
     /** The first screen has something real to show: cached lists loaded, or an error / the setup screen is needed. */
     fun startupReady(): Boolean = screen == Screen.Setup || error != null || (!loading && all.isNotEmpty() && !vodLoading)
@@ -264,7 +261,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         else if (g == GROUP_RECENT) tx(R.string.group_recent) else if (g == GROUP_NEW) tx(R.string.group_new)
         else if (g == GROUP_CONT) tx(R.string.group_continue)
         else if (g.startsWith("★") || g.startsWith("◷") || g.startsWith("◆") || g.startsWith("🆕")) g
-        else (if (g in store.pinnedGroups) "📌 " else "") + Classifier.cleanGroup(g, store.filterList) +
+        else (if (g in store.pinnedGroups) "📌 " else "") + Classifier.cleanGroup(g) +
             (if (g in store.lockedGroups) " 🔒" else "")
 
     val visible by derivedStateOf {
@@ -564,9 +561,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         out.sortedByDescending { it.last }.take(30)
     }
 
-    /* ───────── Trakt ───────── */
-    internal var traktJob: kotlinx.coroutines.Job? = null
-
     /* ───────── resume from the Android TV home screen ───────── */
     internal var pendingResume: String? = null
     /** A home-screen movie / series tile tapped before the movie and series lists were loaded. */
@@ -575,9 +569,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Called when the user taps a "Watch Next" tile; waits for the channel list when the app is still starting. */
     /** The system killed the process while the app was in the background: put the viewer back on the same tab / title once the lists are loaded. */
     internal var pendingRestore: (() -> Unit)? = null
-
-    /* ───────── health ───────── */
-    var healthStatus by mutableStateOf<String?>(null); internal set
 
     /* ───────── multi-view ───────── */
     var multi by mutableStateOf<List<Channel>>(emptyList()); internal set

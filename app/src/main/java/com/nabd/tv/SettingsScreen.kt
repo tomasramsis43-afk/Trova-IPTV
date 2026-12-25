@@ -48,19 +48,12 @@ import kotlinx.coroutines.launch
  * Touch: one card per area; opening a card pushes a sub-page with only the options of that area.
  */
 enum class SettingsPage(@StringRes val titleRes: Int,@StringRes val subtitleRes: Int, val icon: Ic) {
-    Appearance(R.string.a_734eab8e, R.string.a_c9f86b2e, Ic.Palette),
-    Display(R.string.a_cfa8a51c, R.string.a_ff5ac2c0, Ic.Display),
-    Audio(R.string.a_beb4436d, R.string.a_303d962a, Ic.Speaker),
-    Subtitles(R.string.a_f6f51585, R.string.a_77824275, Ic.Subtitles),
-    Playback(R.string.a_57724931, R.string.a_e65601c8, Ic.Play),
-    Network(R.string.a_d2fa6377, R.string.a_86da2afe, Ic.Wifi),
-    Account(R.string.a_4ee8db59, R.string.a_5f193832, Ic.User),
-    Profiles(R.string.a_ace4080f, R.string.a_841628fb, Ic.Profiles),
-    Parental(R.string.a_a601855f, R.string.a_19a98677, Ic.Lock),
-    Notifications(R.string.a_0eb7129e, R.string.a_234f00e6, Ic.Bell),
-    Storage(R.string.a_2ab8654b, R.string.a_db13484a, Ic.Storage),
-    Language(R.string.a_c34e6191, R.string.a_d0f404df, Ic.Globe),
-    Remote(R.string.a_e7ebeee3, R.string.a_5f1c0bbb, Ic.Remote),
+    Appearance(R.string.set_look, R.string.set_look_sub, Ic.Palette),
+    Playback(R.string.set_play, R.string.set_play_sub, Ic.Play),
+    Subtitles(R.string.set_subs, R.string.set_subs_sub, Ic.Subtitles),
+    Account(R.string.set_server, R.string.set_server_sub, Ic.User),
+    Profiles(R.string.set_people, R.string.set_people_sub, Ic.Profiles),
+    Storage(R.string.set_data, R.string.set_data_sub, Ic.Storage),
     About(R.string.a_859c31b9, R.string.a_8b616260, Ic.Info);
 
     val title: String get() = S(titleRes)
@@ -320,18 +313,11 @@ private fun PageView(
 private fun PageContent(vm: AppViewModel, s: Store, page: SettingsPage, upd: (() -> Unit) -> Unit) {
     when (page) {
         SettingsPage.Appearance -> AppearancePage(vm, s, upd)
-        SettingsPage.Display -> DisplayPage(vm, s, upd)
-        SettingsPage.Audio -> AudioPage(vm, s, upd)
-        SettingsPage.Subtitles -> SubtitlePage(vm, s, upd)
         SettingsPage.Playback -> PlaybackPage(vm, s, upd)
-        SettingsPage.Network -> NetworkPage(vm, s, upd)
+        SettingsPage.Subtitles -> SubtitlePage(vm, s, upd)
         SettingsPage.Account -> AccountPage(vm, s, upd)
-        SettingsPage.Profiles -> ProfilePage(vm, upd)
-        SettingsPage.Parental -> ParentalPage(vm, s, upd)
-        SettingsPage.Notifications -> NotificationPage(vm, s, upd)
-        SettingsPage.Storage -> StoragePage(vm, s, upd)
-        SettingsPage.Language -> LanguagePage(vm, s, upd)
-        SettingsPage.Remote -> RemotePage(vm, s, upd)
+        SettingsPage.Profiles -> { ProfilePage(vm, upd); ParentalPage(vm, s, upd) }
+        SettingsPage.Storage -> { StoragePage(vm, s, upd); NotificationPage(s, upd) }
         SettingsPage.About -> AboutPage(vm, upd)
     }
 }
@@ -457,93 +443,26 @@ private fun AppearancePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit
         Row2(S(R.string.accent_label), S(accentNames[Ui.accent.coerceIn(0, accentNames.lastIndex)])) {
             vm.menu = MenuRequest(S(R.string.accent_label), accentNames.mapIndexed { i, n -> Lang.str(cx, n) to { vm.setAccent(i); upd {} } })
         }
-        Toggle(S(R.string.x_logos_toggle), s.titleLogos) { upd { s.titleLogos = it; Logos.enabled = it } }
         Toggle(S(R.string.x_hide_titles), vm.hidePosterTitles) { vm.applyHidePosterTitles(it) }
-        Toggle(S(R.string.x_hero_rotate), vm.heroRotate) { vm.applyHeroRotate(it) }
         if (LocalDevice.current.tv && android.os.Build.VERSION.SDK_INT >= 26) {
-            Toggle(S(R.string.home_channel), s.homeChannel) { on -> upd { s.homeChannel = on }; vm.syncHomeChannel { upd {} } }
-            if (s.homeChannel && vm.hasXtream) {
-                Toggle(S(R.string.home_row_movies), s.homeMovies) { on -> upd { s.homeMovies = on }; vm.syncHomeChannel { upd {} } }
-                Toggle(S(R.string.home_row_series), s.homeSeries) { on -> upd { s.homeSeries = on }; vm.syncHomeChannel { upd {} } }
+            // Switched on but hidden by the launcher: let the system ask the viewer to show the row.
+            Toggle(S(R.string.home_channel), s.homeChannel) { on ->
+                upd { s.homeChannel = on }
+                vm.syncHomeChannel {
+                    if (on) HomeChannel.askToShowIntent(s)?.let { ask -> runCatching { cx.findActivity()?.startActivityForResult(ask, 7311) } }
+                }
             }
-            // Why the row is (not) on the home screen. Tap: ask the launcher to show it when it is switched off there, else sync again.
-            Row2(S(R.string.home_status_label), HomeChannel.statusText(cx, s.homeChannelStatus)) {
-                val ask = if (HomeChannel.canAskToShow(s)) HomeChannel.askToShowIntent(s) else null
-                if (ask != null) runCatching { cx.findActivity()?.startActivityForResult(ask, 7311) }
-                vm.syncHomeChannel { upd {} }
-            }
-            Note(S(R.string.home_status_note))
         }
         Row2(S(R.string.a_ca5c3624), tr(Tab.valueOf(s.startSection).labelRes)) {
             vm.menu = MenuRequest(S(R.string.a_ca5c3624), Tab.entries.map { t -> Lang.str(cx, t.labelRes) to { upd { s.startSection = t.name } } })
         }
     }
-    Group(S(R.string.a_ad4583d2)) {
-        Note(S(R.string.a_580ff642))
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun DisplayPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
-    if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
-    Group(S(R.string.a_80e8bb66)) {
-        Row2(S(R.string.a_5b84a796), AspectMode.of(s.defaultAspect).label) {
-            vm.menu = MenuRequest(S(R.string.a_06160737), AspectMode.entries.map { a -> a.label to { upd { s.defaultAspect = a.name } } })
-        }
-        Row2(S(R.string.a_326e8081), when (s.afrMode) { "off" -> S(R.string.a_0a390cb7); "switch" -> S(R.string.a_2d19b33b); else -> S(R.string.a_bbf6d1eb) }) {
-            vm.menu = MenuRequest(S(R.string.a_198c2624), listOf(
-                S(R.string.a_0a390cb7) to "off",
-                S(R.string.a_5a20ebd4) to "seamless",
-                S(R.string.a_5da14665) to "switch"
-            ).map { (label, v) -> label to { upd { s.afrMode = v } } })
-        }
-        Row2(S(R.string.a_101bb468), OrientationPref.of(s.playerOrientation).label) {
-            vm.menu = MenuRequest(S(R.string.a_7fba6576), OrientationPref.entries.map { p -> p.label to { upd { s.playerOrientation = p.name } } })
-        }
-    }
-    Group(S(R.string.a_8d771a1c)) {
-        Row2(S(R.string.a_5cfcffb9), DecoderMode.of(s.decoderMode).label) {
-            vm.menu = MenuRequest(S(R.string.a_e032dd98), DecoderMode.entries.map { m -> m.label to { upd { s.decoderMode = m.name } } })
-        }
-        Row2(S(R.string.a_2d31f780), BufferProfile.of(s.bufferProfile).label) {
-            vm.menu = MenuRequest(S(R.string.a_2d31f780), BufferProfile.entries.map { p ->
-                "${p.label} — ${p.detail}" to { upd { s.bufferProfile = p.name } }
-            })
-        }
-        Row2(S(R.string.ts_read_mode), S(if (s.tsStandard) R.string.ts_read_standard else R.string.ts_read_fast)) {
-            vm.menu = MenuRequest(S(R.string.ts_read_mode), listOf(false, true).map { std ->
-                S(if (std) R.string.ts_read_standard else R.string.ts_read_fast) to { upd { s.tsStandard = std } }
-            })
-        }
-        Note(S(R.string.ts_read_detail))
-    }
-    Note(S(R.string.a_56e719f3))
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun AudioPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
-    if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
-    Group(S(R.string.a_beb4436d)) {
-        Row2(S(R.string.a_6b558ffd), langLabel(s.prefAudioLang)) {
-            vm.menu = MenuRequest(S(R.string.a_31c39c9d), listOf("ar", "en", "fr", "tr", "es").map { l -> langLabel(l) to { upd { s.prefAudioLang = l } } })
-        }
-        Toggle(S(R.string.night_audio), s.nightAudio) { on -> upd { s.nightAudio = on; NightAudioBus.on = on } }
-        Row2(S(R.string.a_1b6dc5bc), "${s.audioDelayMs} ms") {
-            vm.menu = MenuRequest(S(R.string.a_5ca15333), listOf(-500, -300, -200, -100, -50, 0, 50, 100, 200, 300, 500).map { v ->
-                (if (v == 0) S(R.string.a_5d9f1039) else if (v > 0) S(R.string.x_delay, v) else S(R.string.x_adv, -v)) to { upd { s.audioDelayMs = v } }
-            })
-        }
-    }
-    Group(S(R.string.a_f6191aae)) {
-        Row2(S(R.string.a_2d31f780), BufferProfile.of(s.bufferProfile).label) {
-            vm.menu = MenuRequest(S(R.string.a_2d31f780), BufferProfile.entries.map { p ->
-                "${p.label} — ${p.detail}" to { upd { s.bufferProfile = p.name } }
-            })
-        }
-        Row2(S(R.string.a_5cfcffb9), DecoderMode.of(s.decoderMode).label) {
-            vm.menu = MenuRequest(S(R.string.a_e032dd98), DecoderMode.entries.map { m -> m.label to { upd { s.decoderMode = m.name } } })
+    Group(S(R.string.a_8a62656e)) {
+        Row2(S(R.string.a_7f272eba), if (Lang.code == "ar") S(R.string.a_9970632f) else "English") {
+            vm.menu = MenuRequest(S(R.string.a_7f272eba), listOf(
+                S(R.string.a_9970632f) to { Lang.set(cx.applicationContext, "ar") },
+                "English" to { Lang.set(cx.applicationContext, "en") }
+            ))
         }
     }
 }
@@ -555,16 +474,6 @@ private fun SubtitlePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) 
     Group(S(R.string.a_bb8d46f9)) {
         Row2(S(R.string.a_17ea7fb2), langLabel(s.prefSubLang)) {
             vm.menu = MenuRequest(S(R.string.a_9eb26ff7), listOf("ar", "en", "fr", "tr", "es").map { l -> langLabel(l) to { upd { s.prefSubLang = l } } })
-        }
-        Row2(S(R.string.a_00c8bd7a), if (s.subEncoding == "auto") S(R.string.a_bbf6d1eb) else s.subEncoding) {
-            vm.menu = MenuRequest(S(R.string.a_2701fb15), SubtitleParser.ENCODINGS.map { e ->
-                (if (e == "auto") S(R.string.a_f8616546) else e) to { upd { s.subEncoding = e } }
-            })
-        }
-        Row2(S(R.string.a_d3f7183d), "${s.subDelayMs} ms") {
-            vm.menu = MenuRequest(S(R.string.a_80dd0013), listOf(-1000, -500, -250, -100, -50, 0, 50, 100, 250, 500, 1000).map { v ->
-                (if (v == 0) S(R.string.a_5d9f1039) else if (v > 0) S(R.string.x_delay, v) else S(R.string.x_adv, -v)) to { upd { s.subDelayMs = v } }
-            })
         }
     }
     Group(S(R.string.a_1d4f0efa)) {
@@ -578,7 +487,6 @@ private fun SubtitlePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) 
         Row2(S(R.string.a_b8ffdfa3), S(R.string.x_from_bottom, (s.subPosition * 100).toInt())) {
             vm.menu = MenuRequest(S(R.string.a_b8ffdfa3), listOf(4, 8, 12, 18, 24, 32).map { v -> "$v%" to { upd { s.subPosition = v / 100f } } })
         }
-        Toggle(S(R.string.a_6471ac58), s.subOutline) { upd { s.subOutline = it } }
     }
     Group(S(R.string.a_d4a99514)) {
         Row2(S(R.string.a_28dd6cac), if (s.osKey.isBlank()) "—" else "••••") {
@@ -597,48 +505,50 @@ private fun SubtitlePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) 
 @Composable
 private fun PlaybackPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
     if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
+    val touch = !LocalDevice.current.tv
     Group(S(R.string.a_0ee01a2d)) {
-        Row2(S(R.string.a_350c3a32), if (s.defaultSpeed == 1f) S(R.string.a_e7331441) else "${s.defaultSpeed}x") {
-            vm.menu = MenuRequest(S(R.string.a_6bc0cff3), PLAYER_SPEEDS.map { v ->
-                (if (v == 1f) S(R.string.a_ebca19a0) else "${v}x") to { upd { s.defaultSpeed = v } }
-            })
-        }
-        Row2(S(R.string.a_608dc8b8), S(R.string.x_seconds, s.seekInterval)) {
-            vm.menu = MenuRequest(S(R.string.a_6d0922bc), SEEK_INTERVALS.map { v -> S(R.string.x_seconds, v) to { upd { s.seekInterval = v } } })
-        }
         Row2(S(R.string.a_fab55504), ResumeMode.of(s.resumeMode).label) {
             vm.menu = MenuRequest(S(R.string.a_fab55504), ResumeMode.entries.map { m -> m.label to { upd { s.resumeMode = m.name } } })
         }
-        Row2(S(R.string.a_6cd46606), "${s.catchupOffsetHours}") {
-            vm.menu = MenuRequest(S(R.string.a_e751abc5), (-3..3).map { h -> "$h" to { upd { s.catchupOffsetHours = h } } })
-        }
-    }
-    Group(S(R.string.a_abf7e07a)) {
-        Toggle(S(R.string.a_f6631716), s.rememberPosition) { upd { s.rememberPosition = it } }
         Toggle(S(R.string.a_954384b8), s.autoNext) { upd { s.autoNext = it } }
         Toggle(S(R.string.auto_skip_intro), s.autoSkip) { upd { s.autoSkip = it } }
         Toggle(S(R.string.auto_skip_credits), s.autoSkipCredits) { upd { s.autoSkipCredits = it } }
-        Toggle(S(R.string.a_02217646), s.prefetchNext) { upd { s.prefetchNext = it } }
+        Row2(S(R.string.a_608dc8b8), S(R.string.x_seconds, s.seekInterval)) {
+            vm.menu = MenuRequest(S(R.string.a_6d0922bc), SEEK_INTERVALS.map { v -> S(R.string.x_seconds, v) to { upd { s.seekInterval = v } } })
+        }
+        if (touch) Row2(S(R.string.a_101bb468), OrientationPref.of(s.playerOrientation).label) {
+            vm.menu = MenuRequest(S(R.string.a_7fba6576), OrientationPref.entries.map { p -> p.label to { upd { s.playerOrientation = p.name } } })
+        }
+        if (touch) Toggle(S(R.string.a_c17a4bc9), s.gesturesEnabled) { upd { s.gesturesEnabled = it } }
     }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun NetworkPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
-    if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
-    Group(S(R.string.a_7a466b92)) {
-        Row2(if (vm.diagBusy) S(R.string.a_bf15efb7) else S(R.string.a_61809fbd)) { if (!vm.diagBusy) vm.runDiag() }
-        Row2(S(R.string.a_5b5ad423)) { vm.refreshAccount() }
-        Row2(S(R.string.a_b20500e6)) { vm.openSetup() }
-        vm.diag?.let { Note(it) }
+    Group(S(R.string.a_beb4436d)) {
+        Row2(S(R.string.a_6b558ffd), langLabel(s.prefAudioLang)) {
+            vm.menu = MenuRequest(S(R.string.a_31c39c9d), listOf("ar", "en", "fr", "tr", "es").map { l -> langLabel(l) to { upd { s.prefAudioLang = l } } })
+        }
+        Toggle(S(R.string.night_audio), s.nightAudio) { on -> upd { s.nightAudio = on; NightAudioBus.on = on } }
     }
-    Group(S(R.string.a_df75cf66)) {
-        Toggle(S(R.string.a_6a5e5b61), s.hideDead) { upd { s.hideDead = it; vm.clearHealth() } }
-        Toggle(S(R.string.a_9f355a70), s.mergeDuplicates) { upd { s.mergeDuplicates = it; vm.listsChanged() } }
-        Toggle(S(R.string.merge_vod_label), s.mergeVodDuplicates) { upd { s.mergeVodDuplicates = it; vm.listsChanged() } }
-        Row2(vm.healthStatus?.let { S(R.string.x_checking, it) } ?: S(R.string.a_ba526b66)) { vm.checkHealth(true) }
-        Row2(S(R.string.a_0bd6ec14)) { vm.checkHealth(false) }
-        Row2(S(R.string.a_a7ab598d)) { vm.clearHealth(); upd {} }
+    Group(S(R.string.a_8d771a1c)) {
+        Row2(S(R.string.a_2d31f780), BufferProfile.of(s.bufferProfile).label) {
+            vm.menu = MenuRequest(S(R.string.a_2d31f780), BufferProfile.entries.map { p ->
+                "${p.label} — ${p.detail}" to { upd { s.bufferProfile = p.name } }
+            })
+        }
+        Row2(S(R.string.a_5cfcffb9), DecoderMode.of(s.decoderMode).label) {
+            vm.menu = MenuRequest(S(R.string.a_e032dd98), DecoderMode.entries.map { m -> m.label to { upd { s.decoderMode = m.name } } })
+        }
+        Row2(S(R.string.ts_read_mode), S(if (s.tsStandard) R.string.ts_read_standard else R.string.ts_read_fast)) {
+            vm.menu = MenuRequest(S(R.string.ts_read_mode), listOf(false, true).map { std ->
+                S(if (std) R.string.ts_read_standard else R.string.ts_read_fast) to { upd { s.tsStandard = std } }
+            })
+        }
+        Note(S(R.string.ts_read_detail))
+        Row2(S(R.string.a_326e8081), when (s.afrMode) { "off" -> S(R.string.a_0a390cb7); "switch" -> S(R.string.a_2d19b33b); else -> S(R.string.a_bbf6d1eb) }) {
+            vm.menu = MenuRequest(S(R.string.a_198c2624), listOf(
+                S(R.string.a_0a390cb7) to "off",
+                S(R.string.a_5a20ebd4) to "seamless",
+                S(R.string.a_5da14665) to "switch"
+            ).map { (label, v) -> label to { upd { s.afrMode = v } } })
+        }
     }
 }
 
@@ -667,10 +577,11 @@ private fun AccountPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
         }
     }
     Group(S(R.string.a_19471ecc)) {
-        Row2(S(R.string.a_a6f38e32), if (vm.hasXtream) "Xtream Codes" else S(R.string.a_57ccaa8d))
         Row2(S(R.string.a_7e8da771), runCatching { java.net.URI(vm.savedUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "—")
         Row2(S(R.string.nav_reload)) { vm.refreshAccount() }
         Row2(S(R.string.a_b20500e6)) { vm.openSetup() }
+        Row2(if (vm.diagBusy) S(R.string.a_bf15efb7) else S(R.string.a_61809fbd)) { if (!vm.diagBusy) vm.runDiag() }
+        vm.diag?.let { Note(it) }
     }
     val sources = vm.savedSources()
     Group(S(R.string.sources_title)) {
@@ -698,20 +609,11 @@ private fun AccountPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
         }
         Row2(S(R.string.sources_add)) { vm.openSetup() }
     }
-    Group(S(R.string.a_37b75114)) {
-        Row2(S(R.string.prov_check)) { vm.providerCheck() }
-        // TMDB key is now a fixed, built-in value (GitHub Secret, baked in at build time) — no Settings row for it anymore.
+    Group(S(R.string.set_lists)) {
         Toggle(S(R.string.epg_toggle), s.epgEnabled) { upd { s.epgEnabled = it; if (it) vm.reloadEpg() } }
-    }
-    Group(S(R.string.a_d244a8a4)) {
-        Row2("Client ID", if (s.traktId.isBlank()) "—" else "••••") {
-            vm.prompt = PromptRequest("Trakt Client ID", s.traktId) { v -> upd { s.traktId = v } }
-        }
-        Row2("Client Secret", if (s.traktSecret.isBlank()) "—" else "••••") {
-            vm.prompt = PromptRequest("Trakt Client Secret", "", secret = true) { v -> upd { s.traktSecret = v } }
-        }
-        if (Trakt.linked(s)) Row2(S(R.string.a_0fd1ce3a), S(R.string.a_fbe1a233)) { vm.traktUnlink() }
-        else Row2(S(R.string.a_e6537128), S(R.string.a_060fb9f4)) { vm.traktLink() }
+        Toggle(S(R.string.a_9f355a70), s.mergeDuplicates) { upd { s.mergeDuplicates = it; vm.listsChanged() } }
+        Toggle(S(R.string.merge_vod_label), s.mergeVodDuplicates) { upd { s.mergeVodDuplicates = it; vm.listsChanged() } }
+        Toggle(S(R.string.a_6a5e5b61), s.hideDead) { upd { s.hideDead = it; vm.clearHealth() } }
     }
 }
 
@@ -785,7 +687,7 @@ private fun ParentalPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) 
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun NotificationPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
+private fun NotificationPage(s: Store, upd: (() -> Unit) -> Unit) {
     if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
     val ctx = LocalContext.current
     Group(S(R.string.a_1711387d)) {
@@ -805,11 +707,6 @@ private fun StoragePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
     if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
     val cx = LocalContext.current
     Group(S(R.string.a_a1d8f99b)) {
-        Row2(S(R.string.a_17fd2870)) {
-            val cm = cx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("nabd-backup", s.exportBackup()))
-            vm.say(S(R.string.a_5a06deb7))
-        }
         val saveFile = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
         ) { uri ->
@@ -828,71 +725,10 @@ private fun StoragePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
         }
         Row2(S(R.string.a_082388b1)) { saveFile.launch("nabd-backup.json") }
         Row2(S(R.string.a_51998df2)) { openFile.launch(arrayOf("*/*")) }
-        Row2(S(R.string.a_36364a37)) {
-            val cm = cx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val txt = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
-            if (s.importBackup(txt)) { vm.say(S(R.string.a_b5a34c2f)); upd {} } else vm.say(S(R.string.a_f9cba5ac))
-        }
     }
     Group(S(R.string.a_114dc15a)) {
         Row2(S(R.string.a_8e9f9ea5), "${vm.history.size}") { vm.clearHistory(); upd {} }
-        Row2(S(R.string.a_542cd645)) { vm.clearHealth(); upd {} }
     }
-    Group(S(R.string.a_4d84d17d)) {
-        Row2(S(R.string.a_9acfc6b6), s.filterWords.ifBlank { "—" }) {
-            vm.prompt = PromptRequest(S(R.string.a_d2e082b6), s.filterWords) { v -> upd { s.filterWords = v }; vm.say(S(R.string.a_f286f2fd)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun LanguagePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
-    if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
-    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    Group(S(R.string.a_8a62656e)) {
-        Row2(S(R.string.a_7f272eba), if (Lang.code == "ar") S(R.string.a_9970632f) else "English") {
-            vm.menu = MenuRequest(S(R.string.a_7f272eba), listOf(
-                S(R.string.a_9970632f) to { Lang.set(appCtx, "ar") },
-                "English" to { Lang.set(appCtx, "en") }
-            ))
-        }
-    }
-    Group(S(R.string.a_076c8f81)) {
-        Row2(S(R.string.a_6b558ffd), langLabel(s.prefAudioLang)) {
-            vm.menu = MenuRequest(S(R.string.a_31c39c9d), listOf("ar", "en", "fr", "tr", "es").map { l -> langLabel(l) to { upd { s.prefAudioLang = l } } })
-        }
-        Row2(S(R.string.a_17ea7fb2), langLabel(s.prefSubLang)) {
-            vm.menu = MenuRequest(S(R.string.a_9eb26ff7), listOf("ar", "en", "fr", "tr", "es").map { l -> langLabel(l) to { upd { s.prefSubLang = l } } })
-        }
-        Row2(S(R.string.a_00c8bd7a), if (s.subEncoding == "auto") S(R.string.a_bbf6d1eb) else s.subEncoding) {
-            vm.menu = MenuRequest(S(R.string.a_2701fb15), SubtitleParser.ENCODINGS.map { e ->
-                (if (e == "auto") S(R.string.a_f8616546) else e) to { upd { s.subEncoding = e } }
-            })
-        }
-    }
-    Note(S(R.string.a_ff51c5fb))
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun RemotePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
-    if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
-    Group(S(R.string.a_028a5860)) {
-        Row2(S(R.string.a_635631fb), UpDownAction.of(s.tvUpDown).label) {
-            vm.menu = MenuRequest(S(R.string.a_776ca067), UpDownAction.entries.map { a -> a.label to { upd { s.tvUpDown = a.name } } })
-        }
-        Row2(S(R.string.a_608dc8b8), S(R.string.x_seconds, s.seekInterval)) {
-            vm.menu = MenuRequest(S(R.string.a_6d0922bc), SEEK_INTERVALS.map { v -> S(R.string.x_seconds, v) to { upd { s.seekInterval = v } } })
-        }
-    }
-    Group(S(R.string.a_905e8b45)) {
-        Toggle(S(R.string.a_c17a4bc9), s.gesturesEnabled) { upd { s.gesturesEnabled = it } }
-        Row2(S(R.string.a_d9c7345c), "${s.gestureSensitivity}×") {
-            vm.menu = MenuRequest(S(R.string.a_d9c7345c), listOf(0.6f, 0.8f, 1f, 1.3f, 1.6f).map { v -> "$v×" to { upd { s.gestureSensitivity = v } } })
-        }
-    }
-    Note(S(R.string.a_e15dda94))
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -905,17 +741,9 @@ private fun AboutPage(vm: AppViewModel, upd: (() -> Unit) -> Unit) {
         Row2(vm.update?.let { S(R.string.x_update_to, it.tag) } ?: S(R.string.a_967d497f)) {
             if (vm.update != null) vm.installUpdate() else vm.checkUpdate(true)
         }
-        Row2(S(R.string.a_1b4a0fe4)) { vm.runDiag() }
-        Row2(S(R.string.a_8f2ca978)) {
-            val l = vm.problemReport()
-            if (l.isEmpty()) vm.say(S(R.string.a_21377cc3)) else vm.menu = MenuRequest(S(R.string.a_a641a761), l.map { it to { } })
-        }
     }
     Group(S(R.string.a_2c4cac88)) {
         Toggle(S(R.string.usage_count_label), vm.store.usageCount) { upd { vm.store.usageCount = it } }
-        Row2(S(R.string.a_1717b495), if (vm.store.sentryDsn.isBlank()) S(R.string.a_bafc4458) else S(R.string.a_a41566d2)) {
-            vm.prompt = PromptRequest(S(R.string.a_d7a85b68), vm.store.sentryDsn) { v -> upd { vm.store.sentryDsn = v } }
-        }
         Row2(S(R.string.a_6c0e7c55)) {
             val t = CrashLog.read(ctx)
             if (t.isBlank()) vm.say(S(R.string.a_737fd8ff)) else vm.menu = MenuRequest(S(R.string.a_27433d12), listOf(

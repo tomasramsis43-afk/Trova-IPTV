@@ -10,8 +10,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -26,93 +24,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
-import java.nio.ByteBuffer
 import kotlin.math.abs
-
-/** Global audio sync offset, read by every player's audio processor. */
-object AudioDelayBus {
-    @Volatile var ms: Int = 0
-}
-
-/**
- * Shifts PCM audio by a configurable number of milliseconds.
- * Positive values insert silence (audio becomes later); negative values drop frames (audio becomes earlier).
- * A new value is applied once, at the next audio buffer, and again after every seek/flush.
- */
-@UnstableApi
-class AudioDelayProcessor : BaseAudioProcessor() {
-    private var sampleRate = 48_000
-    private var bytesPerFrame = 4
-    private var appliedMs = 0
-    private var pendingDropBytes = 0
-    private var logged = false
-    private val silenceChunk = ByteArray(8 * 1024)
-
-    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        sampleRate = inputAudioFormat.sampleRate.coerceAtLeast(1)
-        bytesPerFrame = inputAudioFormat.bytesPerFrame.coerceAtLeast(1)
-        // A newly configured / flushed PCM stream needs the full configured offset applied once.
-        appliedMs = 0
-        pendingDropBytes = 0
-        logged = false
-        return inputAudioFormat
-    }
-
-    override fun queueInput(inputBuffer: ByteBuffer) {
-        val target = AudioDelayBus.ms.coerceIn(-2_000, 2_000)
-        val deltaMs = target - appliedMs
-        if (deltaMs != 0) {
-            appliedMs = target
-            val frames = (abs(deltaMs).toLong() * sampleRate / 1000L).toInt()
-            val bytes = (frames.toLong() * bytesPerFrame).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            if (deltaMs > 0 && bytes > 0) {
-                // Cancel any negative-offset samples that have not been dropped yet.
-                val cancelled = minOf(pendingDropBytes, bytes)
-                pendingDropBytes -= cancelled
-                val silenceBytes = bytes - cancelled
-                if (silenceBytes > 0) {
-                    // Insert silence once at the beginning of the PCM stream.
-                    val remaining = inputBuffer.remaining()
-                    val totalBytes = silenceBytes.toLong() + remaining.toLong()
-                    check(totalBytes <= Int.MAX_VALUE) { "Audio delay output buffer is too large" }
-                    val out = replaceOutputBuffer(totalBytes.toInt())
-                    var remainingSilence = silenceBytes
-                    while (remainingSilence > 0) {
-                        val count = minOf(remainingSilence, silenceChunk.size)
-                        out.put(silenceChunk, 0, count)
-                        remainingSilence -= count
-                    }
-                    out.put(inputBuffer)
-                    out.flip()
-                    inputBuffer.position(inputBuffer.limit())
-                    return
-                }
-            } else if (deltaMs < 0 && bytes > 0) {
-                // A negative offset may span multiple small decoder buffers.
-                pendingDropBytes = (pendingDropBytes.toLong() + bytes).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            }
-        }
-        if (pendingDropBytes > 0 && inputBuffer.hasRemaining()) {
-            val available = inputBuffer.remaining()
-            val drop = (pendingDropBytes / bytesPerFrame * bytesPerFrame).coerceAtMost(available)
-            inputBuffer.position(inputBuffer.position() + drop)
-            pendingDropBytes -= drop
-        }
-        if (!inputBuffer.hasRemaining()) {
-            if (!logged) { logged = true }
-            replaceOutputBuffer(0)
-            return
-        }
-        val out = replaceOutputBuffer(inputBuffer.remaining())
-        out.put(inputBuffer)
-        out.flip()
-    }
-
-    override fun onFlush() {
-        appliedMs = 0
-        pendingDropBytes = 0
-    }
-}
 
 /** Decoder preference: software decoders are moved to the front; the default list is kept as a safe fallback. */
 @UnstableApi
@@ -136,7 +48,6 @@ class PreferSoftwareCodecSelector : MediaCodecSelector {
 class NabdRenderersFactory(
     context: Context,
     decoder: DecoderMode,
-    private val delay: AudioDelayProcessor,
     private val night: NightAudioProcessor,
     private val pcmChain: Boolean
 ) : DefaultRenderersFactory(context) {
@@ -154,23 +65,23 @@ class NabdRenderersFactory(
         enableAudioOutputPlaybackParameters: Boolean
     ): AudioSink {
         val builder = DefaultAudioSink.Builder(context)
-            // Float output bypasses PCM audio processing; keep it disabled so the sync processor is active.
+            // Float output bypasses PCM audio processing; keep it disabled so night mode works.
             .setEnableFloatOutput(false)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
-        // Only attach the PCM processors when an audio delay or night mode is configured. Otherwise
+        // Only attach the PCM processor when night mode is on. Otherwise
         // we keep the stock sink so passthrough/offload audio (AC3, DTS, …) is not forced
         // through PCM processing, which can silence output on some TVs.
         if (pcmChain) {
-            builder.setAudioProcessors(arrayOf(delay, night))
+            builder.setAudioProcessors(arrayOf(night))
         }
         return builder.build()
     }
 }
 
-/** Players whose audio sink carries the PCM processors (audio delay / night mode). */
+/** Players whose audio sink carries the night-mode processor. */
 private val pcmPlayers: MutableSet<ExoPlayer> = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap()))
 
-/** True when delay / night-mode changes take effect on this player without rebuilding it. */
+/** True when a night-mode change takes effect on this player without rebuilding it. */
 fun ExoPlayer.hasPcmChain(): Boolean = this in pcmPlayers
 
 /**
@@ -210,10 +121,9 @@ fun buildPlayer(ctx: Context, store: Store, live: Boolean): ExoPlayer {
     val ladderCap = when (profile) { BufferProfile.LowLatency -> 8_000L; BufferProfile.Balanced -> 12_000L; BufferProfile.HighStability -> 18_000L }
     val loadControl: androidx.media3.exoplayer.LoadControl = if (live) LiveLoadControl(load, RebufferLadder(rebufferBuf, ladderCap)) else load
 
-    AudioDelayBus.ms = store.audioDelayMs
     NightAudioBus.on = store.nightAudio
-    val pcm = AudioDelayBus.ms != 0 || NightAudioBus.on
-    val renderers = NabdRenderersFactory(ctx, DecoderMode.of(store.decoderMode), AudioDelayProcessor(), NightAudioProcessor(), pcm)
+    val pcm = NightAudioBus.on
+    val renderers = NabdRenderersFactory(ctx, DecoderMode.of(store.decoderMode), NightAudioProcessor(), pcm)
 
     // IPTV transport streams often start on a recovery-point frame instead of a full keyframe and omit access-unit delimiters;
     // with the stock flags those channels show a black picture or take many seconds to start.

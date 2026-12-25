@@ -524,7 +524,7 @@ fun ExternalSubtitleOverlay(ui: PlayerUiState, store: Store, modifier: Modifier 
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             style = androidx.compose.ui.text.TextStyle(
-                shadow = if (store.subOutline) androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(1.5f, 1.5f), 4f) else null
+                shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(1.5f, 1.5f), 4f)
             ),
             modifier = Modifier
                 .align(Alignment.BottomCenter)

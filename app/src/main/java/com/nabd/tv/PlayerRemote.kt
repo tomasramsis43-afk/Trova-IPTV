@@ -60,16 +60,12 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
             return false
         }
 
-        // Up / Down: channels in live (or the action the viewer chose in Settings).
+        // Up / Down: channels in live TV, volume otherwise.
         fun upDown(dir: Int) {
-            when (if (live && !store.tvUpDownChosen) UpDownAction.Channels else UpDownAction.of(store.tvUpDown)) {
-                UpDownAction.Volume -> {
-                    am.stepVolume(dir > 0)
-                    ui.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    hud("🔊 ${ui.volume}/${ui.volumeMax}")
-                }
-                UpDownAction.Menu -> openMenu()
-                UpDownAction.Channels -> if (vm.hasNeighbor(dir)) vm.playNeighbor(dir) else Unit
+            if (live) { if (vm.hasNeighbor(dir)) vm.playNeighbor(dir) } else {
+                am.stepVolume(dir > 0)
+                ui.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                hud("🔊 ${ui.volume}/${ui.volumeMax}")
             }
             ui.ping++
         }

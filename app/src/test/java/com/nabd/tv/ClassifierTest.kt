@@ -19,8 +19,8 @@ class ClassifierTest {
         assertTrue(Classifier.normalize("bein sports 1") != Classifier.normalize("bein sports 2"))
     }
 
-    @Test fun cleanGroupRemovesNoiseButNeverReturnsEmpty() {
-        assertEquals("News", Classifier.cleanGroup("|AR| News", listOf("|AR|")))
-        assertEquals("|AR|", Classifier.cleanGroup("|AR|", listOf("|AR|")))
+    @Test fun cleanGroupTidiesSpacesButNeverReturnsEmpty() {
+        assertEquals("AR News", Classifier.cleanGroup(" AR   News "))
+        assertEquals("  ", Classifier.cleanGroup("  "))
     }
 }

@@ -262,10 +262,9 @@ class Repo(private val ctx: Context, val store: Store) {
     /** Replay URL for a past programme, or null if the channel has no archive. */
     fun catchupUrl(c: Channel, p: Prog): String? {
         if (!c.hasCatchup) return null
-        val offset = store.catchupOffsetHours * 3600_000L
         val src = c.catchupSource
         if (!src.isNullOrBlank()) {
-            fun f(pattern: String, t: Long) = SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(t + offset))
+            fun f(pattern: String, t: Long) = SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(t))
             var u = src
                 .replace("{utc}", (p.start / 1000).toString()).replace("{utcend}", (p.stop / 1000).toString())
                 .replace("{start}", (p.start / 1000).toString()).replace("{end}", (p.stop / 1000).toString())

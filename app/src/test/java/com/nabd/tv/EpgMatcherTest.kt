@@ -32,12 +32,3 @@ class EpgMatcherTest {
         assertTrue(m.isEmpty())
     }
 }
-
-class PrefetchTest {
-    @Test fun onlyHlsPlaylistsArePrefetched() {
-        assertTrue(Prefetch.isHls("http://x/live/1.m3u8"))
-        assertTrue(Prefetch.isHls("http://x/live/1.M3U8?token=a.ts"))
-        assertFalse(Prefetch.isHls("http://x/live/1.ts"))
-        assertFalse(Prefetch.isHls("http://x/movie/1.mkv"))
-    }
-}

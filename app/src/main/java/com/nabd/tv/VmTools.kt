@@ -36,19 +36,6 @@ fun AppViewModel.deleteRecording(r: Recording) { recCtl.delete(r) }
 
 fun AppViewModel.refreshRecordings() { recCtl.refresh() }
 
-/** Throttled probe of the favourites (or the current category, capped). */
-fun AppViewModel.checkHealth(favoritesOnly: Boolean) {
-    if (healthStatus != null) return
-    val list = (if (favoritesOnly) liveList.filter { it.url in favs } else visible).take(150).map { it.url }
-    if (list.isEmpty()) { say(tx(R.string.check_none)); return }
-    viewModelScope.launch {
-        healthStatus = "0/${list.size}"
-        val dead = health.check(list, 3) { d, t -> healthStatus = "$d/$t" }
-        healthStatus = null; bump()
-        say(tx(R.string.check_done, dead, list.size))
-    }
-}
-
 fun AppViewModel.clearHealth() { store.clearHealth(); bump() }
 
 fun AppViewModel.toggleMulti(c: Channel) {

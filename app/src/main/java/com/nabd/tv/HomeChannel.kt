@@ -88,37 +88,11 @@ object HomeChannel {
         store.homeChannelStatus = m.entries.joinToString(";") { "${it.key}=${it.value}" }
     }
 
-    /** Readable status for Settings: one line per row. */
-    fun statusText(ctx: Context, raw: String): String {
-        if (raw.isBlank()) return Lang.str(ctx, R.string.home_status_none)
-        if ('=' !in raw) return lineFor(ctx, raw)   // device-wide answer (noprovider, old) or the older one-row format
-        val m = statusMap(raw)
-        return Row.entries.mapNotNull { r -> m[r.key]?.let { Lang.str(ctx, r.nameRes) + ": " + lineFor(ctx, it, r) } }.joinToString("\n")
-    }
-
-    private fun lineFor(ctx: Context, value: String, row: Row = Row.Favourites): String {
-        val code = value.substringBefore(':')
-        val detail = value.substringAfter(':', "")
-        return when (code) {
-            "ok" -> Lang.str(ctx, R.string.home_status_ok, detail)
-            "hidden" -> Lang.str(ctx, R.string.home_status_hidden, detail)
-            "empty" -> Lang.str(ctx, if (row == Row.Favourites) R.string.home_status_empty else R.string.home_status_empty_vod)
-            "noprovider" -> Lang.str(ctx, R.string.home_status_noprovider)
-            "old" -> Lang.str(ctx, R.string.home_status_old)
-            "off" -> Lang.str(ctx, R.string.home_status_off)
-            "err" -> Lang.str(ctx, R.string.home_status_err, detail)
-            else -> Lang.str(ctx, R.string.home_status_none)
-        }
-    }
-
     /** The first row that exists but is switched off on the launcher (null when none). */
     private fun firstHidden(store: Store): Row? {
         val m = statusMap(store.homeChannelStatus)
         return Row.entries.firstOrNull { m[it.key]?.startsWith("hidden") == true && store.homeRowId(it.key) >= 0 }
     }
-
-    /** True when a row exists but the launcher has it switched off (the viewer can be asked to add it). */
-    fun canAskToShow(store: Store): Boolean = Build.VERSION.SDK_INT >= 26 && firstHidden(store) != null
 
     /** The system dialog "Add this jolo row to the home screen?" for the first hidden row; null when there is none. */
     fun askToShowIntent(store: Store): Intent? {
@@ -152,22 +126,21 @@ object HomeChannel {
         val hidden = store.hiddenChannels
         val allowed = { c: Channel -> c.url !in hidden && parental.visible(c) && !(store.hasPin && c.group in store.lockedGroups) }
 
-        syncRow(ctx, store, Row.Favourites, true) {
+        syncRow(ctx, store, Row.Favourites) {
             val live = channels.filter { kindOf(it) == Kind.Live }
             val recent = store.history().filter { it.kind == Kind.Live }.map { it.url }
             val now = System.currentTimeMillis()
             pick(live, store.favorites, recent, allowed).map { c -> Tile(c.url, c.name, c.logo, VmLogic.nowNext(epg[c.url], now).first) }
         }
-        if (movies != null) syncRow(ctx, store, Row.Movies, store.homeMovies) {
+        if (movies != null) syncRow(ctx, store, Row.Movies) {
             pickNew(movies, allowed).map { Tile(it.url, it.name, it.logo, kind = Kind.Movie, added = it.added) }
         }
-        if (series != null) syncRow(ctx, store, Row.Series, store.homeSeries) {
+        if (series != null) syncRow(ctx, store, Row.Series) {
             pickNew(series, allowed).map { Tile(it.url, it.name, it.logo, kind = Kind.Series, added = it.added) }
         }
     }
 
-    private fun syncRow(ctx: Context, store: Store, row: Row, enabled: Boolean, tiles: () -> List<Tile>) {
-        if (!enabled) { remove(ctx, store, row); setStatus(store, row, "off"); return }
+    private fun syncRow(ctx: Context, store: Store, row: Row, tiles: () -> List<Tile>) {
         runCatching {
             val list = tiles()
             publish(ctx, store, row, list)

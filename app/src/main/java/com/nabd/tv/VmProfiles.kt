@@ -33,7 +33,7 @@ internal fun AppViewModel.refreshSyncedState() {
 }
 
 internal fun AppViewModel.listFilters(): List<Any> =
-    listOf(store.hiddenChannels, store.hiddenGroups, store.pinnedGroups, store.customGroups(), store.filterWords)
+    listOf(store.hiddenChannels, store.hiddenGroups, store.pinnedGroups, store.customGroups())
 
 /** Leaving a kids profile needs the PIN (when one is set), so a child cannot hop to an adult profile. */
 fun AppViewModel.switchProfile(id: String) {

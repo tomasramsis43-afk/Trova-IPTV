@@ -15,6 +15,10 @@ class Store(private val ctx: Context) {
     /** Per-profile data. The "main" profile of the first provider keeps using the original file, so nothing is lost on upgrade. */
     private var p = prefsFor(g.getString("profileId", "main") ?: "main")
 
+    init {   // keys and tokens of services the app no longer talks to
+        if (RETIRED_KEYS.any { g.contains(it) }) g.edit().apply { RETIRED_KEYS.forEach { remove(it) } }.apply()
+    }
+
     private fun prefsName(id: String, sc: String) = "nabd2_p_$id" + if (sc.isEmpty()) "" else "_s_$sc"
 
     /** Data of a profile (a person) inside the open provider: every provider keeps its own favourites, history and settings. */
@@ -135,9 +139,6 @@ class Store(private val ctx: Context) {
     var sideNav: Boolean
         get() = g.getBoolean("sideNav", false)
         set(v) = g.edit().putBoolean("sideNav", v).apply()
-    var heroRotate: Boolean
-        get() = g.getBoolean("heroRotate", true)
-        set(v) = g.edit().putBoolean("heroRotate", v).apply()
 
     var autoRefresh: Boolean
         get() = g.getBoolean("autoRefresh", true)
@@ -204,15 +205,7 @@ class Store(private val ctx: Context) {
         get() = p.getFloat("pl_speed", 1f).coerceIn(0.5f, 2f)
         set(v) = p.edit().putFloat("pl_speed", v.coerceIn(0.5f, 2f)).apply()
 
-    /** Default video scaling mode (see [AspectMode]). */
-    var defaultAspect: String
-        get() = p.getString("pl_aspect", AspectMode.Fit.name) ?: AspectMode.Fit.name
-        set(v) = p.edit().putString("pl_aspect", v).apply()
 
-    /** Show verified official title logos (Wikidata/Commons, no key). Off = plain titles only, no logo downloads. */
-    var titleLogos: Boolean
-        get() = p.getBoolean("ui_titleLogos", true)
-        set(v) = p.edit().putBoolean("ui_titleLogos", v).apply()
 
     var autoNext: Boolean
         get() = p.getBoolean("pl_autoNext", true)
@@ -234,17 +227,10 @@ class Store(private val ctx: Context) {
         get() = p.getString("pl_resume", ResumeMode.Always.name) ?: ResumeMode.Always.name
         set(v) = p.edit().putString("pl_resume", v).apply()
 
-    /** Save the current position so the title can be resumed later. */
-    var rememberPosition: Boolean
-        get() = p.getBoolean("pl_remember", true)
-        set(v) = p.edit().putBoolean("pl_remember", v).apply()
 
     var subEnabled: Boolean
         get() = p.getBoolean("pl_subOn", true)
         set(v) = p.edit().putBoolean("pl_subOn", v).apply()
-    var subOutline: Boolean
-        get() = p.getBoolean("pl_subOutline", true)
-        set(v) = p.edit().putBoolean("pl_subOutline", v).apply()
     /** Distance from the bottom of the screen, as a fraction (0.04 = low, 0.32 = high). */
     var subPosition: Float
         get() = p.getFloat("pl_subPos", 0.08f).coerceIn(0.02f, 0.45f)
@@ -253,10 +239,6 @@ class Store(private val ctx: Context) {
     var subDelayMs: Int
         get() = p.getInt("pl_subDelay", 0).coerceIn(-10_000, 10_000)
         set(v) = p.edit().putInt("pl_subDelay", v.coerceIn(-10_000, 10_000)).apply()
-    /** Character set used for external subtitle files ("auto" detects it). */
-    var subEncoding: String
-        get() = p.getString("pl_subEnc", "auto") ?: "auto"
-        set(v) = p.edit().putString("pl_subEnc", v).apply()
 
     /** Frame-rate matching: "off", "seamless" (system default behaviour) or "switch" (also changes the display mode on TVs). */
     var afrMode: String
@@ -296,17 +278,10 @@ class Store(private val ctx: Context) {
     var homeChannelId: Long
         get() = g.getLong("homeChannelId", -1L)
         set(v) = g.edit().putLong("homeChannelId", v).apply()
-    /** Result of the last home-screen row sync (see HomeChannel.statusText). */
+    /** Result of the last home-screen row sync, per row (see HomeChannel.askToShowIntent). */
     var homeChannelStatus: String
         get() = g.getString("homeChannelStatus", "") ?: ""
         set(v) = g.edit().putString("homeChannelStatus", v).apply()
-    /** New movies / new series rows on the TV home screen. */
-    var homeMovies: Boolean
-        get() = g.getBoolean("homeMovies", true)
-        set(v) = g.edit().putBoolean("homeMovies", v).apply()
-    var homeSeries: Boolean
-        get() = g.getBoolean("homeSeries", true)
-        set(v) = g.edit().putBoolean("homeSeries", v).apply()
     /** Launcher id of a home-screen row by key ("fav" keeps its original preference). */
     fun homeRowId(key: String): Long = if (key == "fav") homeChannelId else g.getLong("homeRow_$key", -1L)
     fun setHomeRowId(key: String, id: Long) { if (key == "fav") homeChannelId = id else g.edit().putLong("homeRow_$key", id).apply() }
@@ -314,30 +289,16 @@ class Store(private val ctx: Context) {
     var nightAudio: Boolean
         get() = g.getBoolean("pl_night", false)
         set(v) = g.edit().putBoolean("pl_night", v).apply()
-    /** Audio/video sync correction in milliseconds (applied by the player's audio pipeline). */
-    var audioDelayMs: Int
-        get() = g.getInt("pl_audioDelay", 0).coerceIn(-2000, 2000)
-        set(v) = g.edit().putInt("pl_audioDelay", v.coerceIn(-2000, 2000)).apply()
 
     /* Touch gestures (phones / tablets). */
     var gesturesEnabled: Boolean
         get() = p.getBoolean("pl_gestures", true)
         set(v) = p.edit().putBoolean("pl_gestures", v).apply()
-    /** 0.6 = calm, 1.0 = normal, 1.6 = very responsive. */
-    var gestureSensitivity: Float
-        get() = p.getFloat("pl_gSens", 1f).coerceIn(0.6f, 1.6f)
-        set(v) = p.edit().putFloat("pl_gSens", v.coerceIn(0.6f, 1.6f)).apply()
 
     /** Screen orientation while the player is open (phones/tablets). */
     var playerOrientation: String
         get() = p.getString("pl_orient", OrientationPref.Auto.name) ?: OrientationPref.Auto.name
         set(v) = p.edit().putString("pl_orient", v).apply()
-
-    /** What Up/Down does on a TV remote while the controls are hidden. */
-    val tvUpDownChosen: Boolean get() = g.contains("pl_tvUpDown")
-    var tvUpDown: String
-        get() = g.getString("pl_tvUpDown", UpDownAction.Volume.name) ?: UpDownAction.Volume.name
-        set(v) = g.edit().putString("pl_tvUpDown", v).apply()
 
     /* ---------- external subtitle remembered per title ---------- */
     private fun subKey(mediaKey: String) = "pl_extSub_" + mediaKey.hashCode()
@@ -361,10 +322,6 @@ class Store(private val ctx: Context) {
         if (!path.isNullOrBlank()) runCatching { java.io.File(path).delete() }
     }
 
-    var catchupOffsetHours: Int
-        get() = g.getInt("catchupOffset", 0)
-        set(v) = g.edit().putInt("catchupOffset", v).apply()
-    /** Optional Sentry DSN: when set, the last crash log is sent there once, at the next launch. Empty = never sent anywhere. */
     /** Anonymous device count (see [UsageCount]); on by default, can be switched off in Settings. */
     var usageCount: Boolean
         get() = g.getBoolean("usageCount", true)
@@ -376,35 +333,6 @@ class Store(private val ctx: Context) {
         get() = g.getString("countedWeek", "") ?: ""
         set(v) = g.edit().putString("countedWeek", v).apply()
 
-    var sentryDsn: String
-        get() = g.getString("sentryDsn", "") ?: ""
-        set(v) = g.edit().putString("sentryDsn", v.trim()).apply()
-
-    /* Trakt.tv sync: the user's own Trakt API app + the tokens obtained by linking. Secrets are stored encrypted. */
-    var traktId: String
-        get() = g.getString("traktId", "") ?: ""
-        set(v) = g.edit().putString("traktId", v.trim()).apply()
-    var traktSecret: String
-        get() = Secret.dec(g.getString("traktSecret", "") ?: "")
-        set(v) {
-            val e = Secret.encOrNull(v.trim()) ?: run { Diag.note("Store.traktSecret", Secret.SecretException("encrypt failed")); return }
-            g.edit().putString("traktSecret", e).apply()
-        }
-    var traktAccess: String
-        get() = Secret.dec(g.getString("traktAccess", "") ?: "")
-        set(v) {
-            val e = Secret.encOrNull(v) ?: run { Diag.note("Store.traktAccess", Secret.SecretException("encrypt failed")); return }
-            g.edit().putString("traktAccess", e).apply()
-        }
-    var traktRefresh: String
-        get() = Secret.dec(g.getString("traktRefresh", "") ?: "")
-        set(v) {
-            val e = Secret.encOrNull(v) ?: run { Diag.note("Store.traktRefresh", Secret.SecretException("encrypt failed")); return }
-            g.edit().putString("traktRefresh", e).apply()
-        }
-    var traktExpiresAt: Long
-        get() = g.getLong("traktExpires", 0L)
-        set(v) = g.edit().putLong("traktExpires", v).apply()
 
     /* OpenSubtitles.com (online subtitle search): the user's own API key + account. */
     var osKey: String
@@ -434,18 +362,11 @@ class Store(private val ctx: Context) {
             val e = Secret.encOrNull(v.trim()) ?: run { Diag.note("Store.tmdbKey", Secret.SecretException("encrypt failed")); return }
             g.edit().putString("tmdbKey", e).apply()
         }
-    var filterWords: String
-        get() = g.getString("filterWords", "") ?: ""
-        set(v) = g.edit().putString("filterWords", v).apply()
-    val filterList: List<String> get() = filterWords.split(',', '،', '\n').map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** Warm the manifest of the neighbouring channels (HLS only) so zapping starts faster. Off by default: some providers limit connections. */
-    var prefetchNext: Boolean
-        get() = g.getBoolean("prefetchNext", false)
-        set(v) = g.edit().putBoolean("prefetchNext", v).apply()
 
     /* ---------- string sets ---------- */
     private companion object {
+        val RETIRED_KEYS = listOf("traktId", "traktSecret", "traktAccess", "traktRefresh", "traktExpires", "sentryDsn")
         val STAMPED_SETS = setOf("fav", "pinnedGroups", "hiddenGroups", "hiddenChannels", "liked", "disliked", "later")
         const val STAMP_KEEP_MS = 90L * 24 * 3600 * 1000
     }
@@ -974,12 +895,6 @@ class Store(private val ctx: Context) {
         onDataChanged?.invoke()
     }
 
-    /* ---------- playback problems report ---------- */
-    /** Streams with the most recorded failures, worst first. */
-    fun worstHealth(n: Int): List<Pair<String, HealthRecord>> =
-        healthMap().entries.filter { it.value.failures > 0 || it.value.state == Health.Dead }
-            .sortedByDescending { it.value.failures }.take(n).map { it.key to it.value }
-
     /* ---------- backup (favorites, watch progress + preferences, never the PIN or server credentials) ---------- */
     fun exportBackup(): String {
         val o = JSONObject().put("v", 2)
@@ -987,7 +902,6 @@ class Store(private val ctx: Context) {
         o.put("pinnedGroups", JSONArray(pinnedGroups.toList()))
         o.put("hiddenGroups", JSONArray(hiddenGroups.toList()))
         o.put("hiddenChannels", JSONArray(hiddenChannels.toList()))
-        o.put("filterWords", filterWords)
         o.put("audioLang", prefAudioLang)
         o.put("subLang", prefSubLang)
         o.put("startSection", startSection)
@@ -1050,7 +964,6 @@ class Store(private val ctx: Context) {
             remoteTombs.forEach { (u, t) -> val e = m[u]; if (e != null && t > e.last) { m.remove(u); epMetas().remove(u); dropped = true } }
             if (dropped) { saveHist(); saveEpMetas() }
         }
-        if (o.has("filterWords")) filterWords = o.getString("filterWords")
         if (o.has("audioLang")) prefAudioLang = o.getString("audioLang")
         if (o.has("subLang")) prefSubLang = o.getString("subLang")
         o.optString("startSection").takeIf { s -> Tab.entries.any { it.name == s } }?.let { startSection = it }
