@@ -22,10 +22,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class Ic {
-    Home, Live, Movies, Series, Guide, Rec, Settings, User, Search, Refresh, Star, Play, Dice, Close, Download,
+    Home, Live, Movies, Series, Guide, Rec, Settings, User, Search, Star, Play, Dice, Close, Download,
     Palette, Display, Speaker, Subtitles, Wifi, Profiles, Lock, Bell, Storage, Globe, Remote, Info, Mic,
     // Player and title actions (replace emoji glyphs, which some TV boxes cannot draw)
-    Pause, Back, Pip, Unlock, Prev, Next, Rewind, Forward, Mute, Loop, ThumbUp, ThumbDown
+    Pause, Back, Pip, Unlock, Prev, Next, Rewind, Forward, Mute, Loop, ThumbUp, ThumbDown,
+    Library
 }
 
 /** Icons that point "backwards" and must be mirrored in right-to-left layouts. */
@@ -59,6 +60,7 @@ fun NIcon(ic: Ic, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) 
             Ic.Live -> { rr(3f, 7f, 18f, 13f, 3f); poly(8f, 2.5f, 12f, 7f, 16f, 2.5f) }
             Ic.Movies -> { rr(3f, 4f, 18f, 16f, 3.5f); poly(10f, 9f, 15.5f, 12f, 10f, 15f, close = true) }
             Ic.Series -> { line(9.5f, 6f, 21f, 6f); line(9.5f, 12f, 21f, 12f); line(9.5f, 18f, 21f, 18f); dot(4.5f, 6f, 1.4f); dot(4.5f, 12f, 1.4f); dot(4.5f, 18f, 1.4f) }
+            Ic.Library -> { line(5f, 4.5f, 5f, 19.5f); line(10f, 4.5f, 10f, 19.5f); line(14.5f, 5f, 18.8f, 19.3f) }
             Ic.Guide -> { rr(3f, 5f, 18f, 16f, 3f); line(3f, 10f, 21f, 10f); line(8f, 3f, 8f, 7f); line(16f, 3f, 16f, 7f) }
             Ic.Rec -> { ring(12f, 12f, 9f); dot(12f, 12f, 4.2f) }
             Ic.Settings -> {
@@ -67,7 +69,6 @@ fun NIcon(ic: Ic, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) 
             }
             Ic.User -> { ring(12f, 8f, 3.6f); drawArc(tint, 180f, 180f, false, o(5f, 13.5f), Size(14f * s, 14f * s), style = st) }
             Ic.Search -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 21f, 21f) }
-            Ic.Refresh -> { drawArc(tint, -50f, 290f, false, o(4f, 4f), Size(16f * s, 16f * s), style = st); poly(16f, 2.5f, 19.5f, 5.5f, 16f, 8.5f) }
             Ic.Star -> {
                 val pts = FloatArray(20)
                 for (i in 0 until 10) {

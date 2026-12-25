@@ -2,16 +2,18 @@ package com.nabd.tv
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,8 +44,9 @@ import kotlinx.coroutines.delay
 
 /** Width of the side menu (icons only). The page content is inset by this much. */
 internal val RAIL_W: Dp = 76.dp
-private const val RAIL_PAD_V = 12
-private const val RAIL_GAP = 2
+private const val RAIL_PAD_V = 24
+private const val RAIL_GAP = 4
+private const val CAPSULE_PAD = 6
 
 private fun tabIcon(t: Tab): Ic = when (t) {
     Tab.Home -> Ic.Home
@@ -51,21 +54,24 @@ private fun tabIcon(t: Tab): Ic = when (t) {
     Tab.Movies -> Ic.Movies
     Tab.Series -> Ic.Series
     Tab.Guide -> Ic.Guide
-    Tab.Recordings -> Ic.Rec
-    Tab.Downloads -> Ic.Download
+    Tab.Recordings, Tab.Downloads -> Ic.Library
 }
 
 /**
- * Optional TV navigation: a vertical strip of icons on the start edge instead of the tab bar on top. It never opens or covers
- * the page. The remote gets onto it only with the arrow; focus that lands here by itself, after a card was removed or a dialog
+ * Optional TV navigation on the start edge instead of the tab bar on top: glass capsules of icons, search above, the sections in
+ * the middle, settings below. Recordings and downloads share one entry (see [LibraryTab]). It never opens or covers the page. The remote gets onto it only with the arrow; focus that lands here by itself, after a card was removed or a dialog
  * closed, is sent back to the page ([enterPage] is the fallback for pages without cards). The arrow towards the page, Back and
  * choosing an entry leave it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, enterPage: () -> Unit, modifier: Modifier = Modifier) {
-    val tabs = visibleTabs(vm)
+    val tabs = visibleTabs(vm).filter { it !in MoreTabs }
     val reqs = remember { Tab.entries.associateWith { FocusRequester() } }
+    val libraryReq = remember { FocusRequester() }
+    val inLibrary = vm.tab in MoreTabs
+    var libraryTab by remember { mutableStateOf(Tab.Downloads) }      // the library opens on the part used last
+    LaunchedEffect(vm.tab) { if (vm.tab in MoreTabs) libraryTab = vm.tab }
     var hasFocus by remember { mutableStateOf(false) }
     var askedFor by remember { mutableStateOf(false) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -80,10 +86,11 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
     }
     BackHandler(enabled = hasFocus && askedFor) { askedFor = false }
     val leave = { askedFor = false }            // the effect above then moves the remote to the page
-    // Full-size rows; only when every entry is on and the screen is short do they shrink, just enough to fit.
+    // Full-size buttons; only when every entry is on and the screen is short do they shrink, just enough to fit.
     val profiles = vm.profileList.size > 1
     val entries = tabs.size + if (profiles) 4 else 3
-    val rowH = ((LocalDevice.current.heightDp - 2 * RAIL_PAD_V - RAIL_GAP * (entries - 1)) / entries.toFloat()).coerceIn(38f, 48f).dp
+    val spare = 2 * RAIL_PAD_V + 6 * CAPSULE_PAD + RAIL_GAP * (tabs.size + 1) + 16
+    val item = ((LocalDevice.current.heightDp - spare) / entries.toFloat()).coerceIn(30f, 40f).dp
     Box(modifier) {
         Column(
             Modifier.width(RAIL_W).fillMaxHeight()
@@ -97,47 +104,60 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
                     false
                 }
                 .focusProperties {
-                    enter = { reqs[vm.tab] ?: FocusRequester.Default }
+                    enter = { if (vm.tab in MoreTabs) libraryReq else reqs[vm.tab] ?: FocusRequester.Default }
                     exit = { dir -> if (dir == toContent) vm.contentEntry() ?: FocusRequester.Default else FocusRequester.Default }
                 }
                 .focusGroup()
-                .padding(horizontal = 10.dp, vertical = RAIL_PAD_V.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(vertical = RAIL_PAD_V.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            RailItem(Ic.Search, tr(R.string.rail_search), selected = false, height = rowH) { onSearch() }
-            Column(verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp)) {
+            Capsule { RailItem(Ic.Search, tr(R.string.rail_search), selected = false, size = item) { onSearch() } }
+            Capsule {
                 tabs.forEach { t ->
-                    RailItem(tabIcon(t), tr(t.labelRes), selected = vm.tab == t, height = rowH, requester = reqs.getValue(t)) { leave(); vm.selectTab(t) }
+                    RailItem(tabIcon(t), tr(t.labelRes), selected = vm.tab == t, size = item, requester = reqs.getValue(t)) { leave(); vm.selectTab(t) }
                 }
+                RailItem(Ic.Library, tr(R.string.rail_library), selected = inLibrary, size = item, requester = libraryReq) { leave(); vm.selectTab(libraryTab) }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp)) {
-                RailItem(Ic.Refresh, tr(R.string.rail_refresh), selected = false, height = rowH) { leave(); vm.refresh() }
-                if (profiles) RailItem(Ic.User, tr(R.string.rail_profiles), selected = false, height = rowH) { vm.openProfiles() }
-                RailItem(Ic.Settings, tr(R.string.rail_settings), selected = false, height = rowH) { vm.openSettings() }
+            Capsule {
+                if (profiles) RailItem(Ic.User, tr(R.string.rail_profiles), selected = false, size = item) { vm.openProfiles() }
+                RailItem(Ic.Settings, tr(R.string.rail_settings), selected = false, size = item) { vm.openSettings() }
             }
         }
     }
 }
 
+/** Rounded glass strip that holds one group of buttons; the darker layer keeps the icons readable over bright artwork. */
+@Composable
+private fun Capsule(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Column(
+        Modifier.clip(shape).background(Bg.copy(alpha = 0.55f)).background(Ink.copy(alpha = 0.10f))
+            .border(1.dp, Ink.copy(alpha = 0.18f), shape).padding(CAPSULE_PAD.dp),
+        verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp),
+        content = content
+    )
+}
+
 @Composable
 private fun RailItem(
-    ic: Ic, label: String, selected: Boolean, height: Dp,
+    ic: Ic, label: String, selected: Boolean, size: Dp,
     requester: FocusRequester? = null, onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val tint = when {
-        focused -> Bg          // solid light row with dark text: unmistakable from the sofa
+        focused -> Bg          // solid light circle with a dark icon: unmistakable from the sofa
         selected -> Accent
         else -> TextSecondary
     }
     Box(
-        Modifier.fillMaxWidth().height(height)
+        Modifier.size(size)
             .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (focused) Ink else if (selected) Accent.copy(alpha = 0.16f) else Color.Transparent)
+            .clip(CircleShape)
+            .background(if (focused) Ink else if (selected) Accent.copy(alpha = 0.20f) else Color.Transparent)
             .semantics { contentDescription = label }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { NIcon(ic, tint, 24.dp) }
+    ) { NIcon(ic, tint, 21.dp) }
 }

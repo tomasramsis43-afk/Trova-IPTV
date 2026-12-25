@@ -348,7 +348,6 @@
     <string name="a_a6f38e32">نوع الاشتراك</string>
     <string name="a_57ccaa8d">قائمة M3U</string>
     <string name="a_7e8da771">السيرفر</string>
-    <string name="a_a750061f">تحديث بيانات الحساب</string>
     <string name="a_37b75114">معلومات الأفلام</string>
     <string name="a_d244a8a4">مزامنة Trakt</string>
     <string name="a_0fd1ce3a">الحساب</string>
@@ -710,7 +709,7 @@
     <string name="dl_season_started">بدأ تحميل %1$d حلقة</string>
     <string name="dl_notif_title">جاري التحميل…</string>
     <string name="rail_search">بحث</string>
-    <string name="rail_refresh">تحديث</string>
+    <string name="rail_library">المكتبة</string>
     <string name="rail_settings">الإعدادات</string>
     <string name="rail_profiles">الملفات الشخصية</string>
     <string name="side_nav_label">قائمة جانبية على التلفزيون</string>

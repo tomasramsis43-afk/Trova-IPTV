@@ -182,7 +182,8 @@ private fun AccountPrompt(vm: AppViewModel) {
 private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, inset: Dp = 0.dp) {
     val searching = vm.query.isNotBlank() && (vm.tab == Tab.Home || vm.tab == Tab.Guide || vm.tab == Tab.Recordings)
     val edge = edgePad(d)
-    val key = if (searching) "search" else vm.tab.name
+    val library = inset > 0.dp && vm.tab in MoreTabs          // the side menu has one entry for both
+    val key = if (searching) "search" else if (library) "library" else vm.tab.name
     AnimatedContent(
         targetState = key,
         modifier = modifier,
@@ -201,6 +202,7 @@ private fun Content(vm: AppViewModel, d: Device, barH: Dp, modifier: Modifier, i
                 Box(Modifier.fillMaxSize().padding(start = inset + edge.start, end = edge.end, top = barH + 6.dp)) {
                     when (k) {
                         "search" -> SearchResults(vm, d)
+                        "library" -> LibraryTab(vm)
                         Tab.Guide.name -> GuideTab(vm)
                         Tab.Recordings.name -> RecordingsTab(vm)
                         Tab.Downloads.name -> DownloadsTab(vm)

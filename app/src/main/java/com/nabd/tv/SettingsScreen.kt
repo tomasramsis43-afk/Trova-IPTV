@@ -669,7 +669,7 @@ private fun AccountPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
     Group(S(R.string.a_19471ecc)) {
         Row2(S(R.string.a_a6f38e32), if (vm.hasXtream) "Xtream Codes" else S(R.string.a_57ccaa8d))
         Row2(S(R.string.a_7e8da771), runCatching { java.net.URI(vm.savedUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "—")
-        Row2(S(R.string.a_a750061f)) { vm.refreshAccount() }
+        Row2(S(R.string.nav_reload)) { vm.refreshAccount() }
         Row2(S(R.string.a_b20500e6)) { vm.openSetup() }
     }
     val sources = vm.savedSources()
