@@ -3,8 +3,6 @@
 import android.annotation.SuppressLint
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -536,7 +534,7 @@ private fun EpisodeCard(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) 1.05f else 1f, tween(170), label = "epZoom")
+    val sc by focusScale(focused, 1.05f, 170)
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier.width(width)

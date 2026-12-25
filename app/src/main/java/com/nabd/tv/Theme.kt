@@ -13,7 +13,7 @@ val AppFont = FontFamily(
     Font(R.font.almarai_extrabold, FontWeight.ExtraBold)
 )
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val dark = Ui.dark
@@ -35,12 +35,14 @@ fun AppTheme(content: @Composable () -> Unit) {
                 surface = Surf, onSurface = Ink, surfaceVariant = SurfHigh, onSurfaceVariant = TextSecondary,
             ),
             content = {
+                val device = rememberDevice()
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.tv.material3.LocalContentColor provides Ink,
                     androidx.compose.material3.LocalContentColor provides Ink,
                     androidx.tv.material3.LocalTextStyle provides androidx.tv.material3.LocalTextStyle.current.copy(fontFamily = AppFont),
                     androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = AppFont),
-                    LocalDevice provides rememberDevice(),
+                    LocalDevice provides device,
+                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides followRemote(device),
                     // The whole interface is Arabic, so it must read right-to-left even on a TV box
                     // that was set up with an English system locale. Screens that hold technical,
                     // directional content (player, setup, some VOD lists) opt back into LTR locally.

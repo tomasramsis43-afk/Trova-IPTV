@@ -5,7 +5,6 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -198,7 +197,7 @@ private fun SectionItem(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val zoom by animateFloatAsState(if (focused) 1.07f else 1f, tween(160), label = "tabZoom")
+    val zoom by focusScale(focused, 1.07f, 160)
     val underline by animateDpAsState(if (selected) 22.dp else 0.dp, tween(220), label = "tabLine")
     Column(
         Modifier

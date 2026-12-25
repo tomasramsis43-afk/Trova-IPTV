@@ -1,7 +1,5 @@
 package com.nabd.tv
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,7 +107,7 @@ internal fun ContinueCard(
     val key = contKey(item)
     val fr = rememberCardFocus(vm, key)
     var focused by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (focused) 1.08f else 1f, tween(150), label = "contZoom")
+    val sc by focusScale(focused, 1.08f)
     val sub = listOf(item.badge, item.subtitle).filter { it.isNotEmpty() }.joinToString("  ·  ")
     Column(modifier) {
         Box(

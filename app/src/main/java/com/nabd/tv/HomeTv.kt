@@ -53,7 +53,7 @@ internal fun TvHome(vm: AppViewModel, d: Device, c: Channel, inset: Dp, shift: (
             // Only the buttons take the focus here, so Up from the first row always lands on something visible.
             Box(Modifier.fillMaxWidth().height(d.oneRowHeroHeight).padding(start = edge.start, end = edge.end, bottom = 14.dp)) {
                 Column(Modifier.align(Alignment.BottomStart)) {
-                    TvTitleBlock(vm, c, vm.homeInfo?.takeIf { vm.homeInfoUrl == c.url }, plotLines = 2)
+                    TvTitleBlock(vm, c, vm.homeInfo?.takeIf { vm.homeInfoUrl == c.url }, plotLines = 2, steady = true)
                     Spacer(Modifier.height(12.dp))
                     TvHomeActions(vm, c)
                 }
@@ -117,15 +117,18 @@ internal fun TvBackdrop(vm: AppViewModel, c: Channel, wash: () -> Float = { 1f }
     }
 }
 
-/** Name (logo when there is one), facts in one quiet line and the start of the story. Shared by the home and the title page. */
+/**
+ * Name (logo when there is one), facts in one quiet line and the start of the story. Shared by the home and the title page.
+ * [steady]: every line keeps its place while the details load, for a page that goes from title to title.
+ */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLines: Int) {
+internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLines: Int, steady: Boolean = false) {
     val kind = kindOf(c)
     Column(Modifier.widthIn(max = 480.dp)) {
-        TitleLogo(c.name, kind, null, height = 64.dp, onLight = !Ui.dark) {
+        Box(if (steady) Modifier.height(64.dp) else Modifier, contentAlignment = Alignment.CenterStart) { TitleLogo(c.name, kind, null, height = 64.dp, onLight = !Ui.dark) {
             Text(c.name, fontSize = 36.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = if (plotLines > 2) 2 else 1, overflow = TextOverflow.Ellipsis)
-        }
+        } }
         val rating = (if (vm.store.tmdbKey.isNotBlank()) info?.rating else info?.rating?.takeIf { it.isNotBlank() } ?: ratingBadge(c))
             ?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }
         val facts = buildList {
@@ -137,15 +140,17 @@ internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLine
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            rating?.let { Text("\u2605 $it", fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Accent2, maxLines = 1) }
+            val star: @Composable () -> Unit = { rating?.let { Text("\u2605 $it", fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Accent2, maxLines = 1) } }
+            if (!steady) star()
             facts.forEach { Text(it, fontSize = 15.sp, lineHeight = 21.sp, color = TextSecondary, maxLines = 1) }
+            if (steady) star()          // it arrives with the details: last, so it does not push the others
         }
         val plot = info?.plot?.trim().orEmpty()
-        if (plot.isNotEmpty()) { Spacer(Modifier.height(8.dp)); TvStory(plot, plotLines) }
+        if (steady || plot.isNotEmpty()) { Spacer(Modifier.height(8.dp)); TvStory(plot, plotLines, if (steady) plotLines else 1) }
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun TvStory(text: String, lines: Int) =
-    Text(text, fontSize = 14.sp, lineHeight = 22.sp, color = if (Ui.dark) Color(0xFFD3E0EC) else Ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
+internal fun TvStory(text: String, lines: Int, minLines: Int = 1) =
+    Text(text, fontSize = 14.sp, lineHeight = 22.sp, color = if (Ui.dark) Color(0xFFD3E0EC) else Ink, minLines = minLines, maxLines = lines, overflow = TextOverflow.Ellipsis)
