@@ -60,7 +60,6 @@ private fun SetupField(
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = LocalDevice.current.control + 8.dp)
-                    .then(if (focused) Modifier.softShadow(shape, 12.dp) else Modifier)
                     .glass(shape, focused = focused)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically

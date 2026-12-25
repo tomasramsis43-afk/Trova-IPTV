@@ -130,7 +130,7 @@ internal fun AppViewModel.preloadVod() {
 fun AppViewModel.selectTab(t: Tab) {
     tab = t; group = GROUP_ALL; query = ""
     // A fresh start on the first card of the page (scroll + focus), unlike returning from a movie page.
-    lastFocusKey = null; restoreFocus = false
+    lastFocusKey = null; besideFocus = emptyList(); restoreFocus = false
     gridStates.keys.removeAll { it.startsWith(t.name + "|") || it == "search" }
     if (t == Tab.Home) listStates.keys.removeAll { it == "home" || it.startsWith("row:") }
     focusContentTick++

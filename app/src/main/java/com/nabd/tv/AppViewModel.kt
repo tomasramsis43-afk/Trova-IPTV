@@ -74,9 +74,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val cardFocus = HashMap<String, androidx.compose.ui.focus.FocusRequester>()
     @JvmField var firstKey: String? = null
     var focusContentTick by mutableIntStateOf(0)
+    /** Cards beside the one last used: where the remote lands when that card is removed (e.g. from Continue watching). */
+    @JvmField internal var besideFocus: List<String> = emptyList()
+    /** The card the remote is on right now, null when it is elsewhere. */
+    @JvmField internal var focusedCard: String? = null
+    private var leftCard: String? = null
+    private var leftCardAt = 0L
+    /** Bumped when the card under the remote disappeared, so the page takes the focus back. */
+    var focusLostTick by mutableIntStateOf(0)
+        private set
+    fun cardFocused(key: String, beside: List<String> = emptyList()) { lastFocusKey = key; besideFocus = beside; focusedCard = key }
+    fun cardLeft(key: String) {
+        if (focusedCard != key) return
+        focusedCard = null; leftCard = key; leftCardAt = android.os.SystemClock.uptimeMillis()
+    }
+    /** A card left the screen. Compose may report the lost focus just before the removal, hence the short memory. */
+    fun cardGone(key: String) {
+        val had = focusedCard == key || (leftCard == key && android.os.SystemClock.uptimeMillis() - leftCardAt < 80)
+        if (!had) return
+        if (focusedCard == key) focusedCard = null
+        leftCard = null
+        focusLostTick++
+    }
+    /** Last remote key pressed on the page itself (keys pressed inside dialogs are not seen here). */
+    @JvmField internal var lastKey = 0
+    @JvmField internal var lastKeyAt = 0L
     /** Where the remote should land when entering the page: the card you left, else the first card. */
     fun contentEntry(): androidx.compose.ui.focus.FocusRequester? =
-        lastFocusKey?.let { cardFocus[it] } ?: firstKey?.let { cardFocus[it] }
+        FocusRules.entry(lastFocusKey, besideFocus, firstKey) { it in cardFocus }?.let { cardFocus[it] }
     fun enterContent(): Boolean = contentEntry()?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
     internal val gridStates = HashMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>()
     internal val listStates = HashMap<String, androidx.compose.foundation.lazy.LazyListState>()

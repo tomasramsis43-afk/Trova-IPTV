@@ -77,9 +77,9 @@ val Bg: Color get() = if (Ui.dark) (if (Ui.black) Color.Black else Color(0xFF061
 val Surf: Color get() = if (Ui.dark) (if (Ui.black) Color(0xFF0C0C0F) else Color(0xFF0C1B2B)) else Color.White
 val SurfHigh: Color get() = if (Ui.dark) (if (Ui.black) Color(0xFF151519) else Color(0xFF13263A)) else Color(0xFFEDEFF5)
 val Ink: Color get() = if (Ui.dark) Color(0xFFEAF7FF) else Color(0xFF14161D)
-val TextSecondary: Color get() = if (Ui.dark) Color(0xFF9AAEC2) else Color(0xFF4F5566)
+val TextSecondary: Color get() = if (Ui.dark) Color(0xFFB4C4D4) else Color(0xFF4F5566)
 // Muted text still meets WCAG AA (4.5:1) on Bg / Surf / SurfHigh in both themes.
-val TextMuted: Color get() = if (Ui.dark) Color(0xFF8396AA) else Color(0xFF656C7F)
+val TextMuted: Color get() = if (Ui.dark) Color(0xFF93A6BA) else Color(0xFF656C7F)
 
 /** Text on top of video/overlays: always light, independent of the app theme. */
 val OverlayText = Color(0xFFB8C2CF)
@@ -94,7 +94,7 @@ val Danger: Color get() = if (Ui.dark) Color(0xFFFF7B7B) else Color(0xFFC62828)
 val Ok: Color get() = if (Ui.dark) Color(0xFF4BD6A2) else Color(0xFF0E7A54)
 val Warn: Color get() = if (Ui.dark) Color(0xFFFFC65C) else Color(0xFF8A5F10)
 
-val GlassFill: Color get() = if (Ui.dark) Color(0x0DFFFFFF) else Color(0xCCFFFFFF)
+val GlassFill: Color get() = if (Ui.dark) Color(0x14EAF7FF) else Color(0xCCFFFFFF)
 val GlassBorder: Color get() = if (Ui.dark) Color(0x1FFFFFFF) else Color(0xFFE3E6EF)
 val Hairline: Color get() = if (Ui.dark) Color(0x14FFFFFF) else Color(0xFFE6E8F0)
 val Navy: Color get() = if (Ui.dark) Color(0xFF0B1A29) else Color(0xFF22252F)
@@ -113,29 +113,20 @@ object Radius {
 
 /* ── surfaces ─────────────────────────────────────────────────────────────── */
 
-/** Page background: deep neutral canvas with one very soft accent glow in the corner. */
-fun Modifier.appBackground(): Modifier = this.drawBehind {
-    drawRect(
-        Brush.linearGradient(
-            if (Ui.dark) (if (Ui.black) listOf(Color.Black, Color(0xFF050608), Color.Black) else listOf(Color(0xFF051221), Color(0xFF081A2C), Color(0xFF051221)))
-            else listOf(Color(0xFFFAFAFD), Color(0xFFF1F2F8), Color(0xFFF7F7FC)),
-            start = Offset.Zero, end = Offset(size.width, size.height)
-        )
-    )
-    drawCircle(
-        Brush.radialGradient(
-            listOf(Accent.copy(alpha = if (Ui.dark) 0.10f else 0.10f), Color.Transparent),
-            center = Offset(size.width * 0.88f, -size.height * 0.05f), radius = size.minDimension * 1.05f
-        ),
-        radius = size.minDimension * 1.05f, center = Offset(size.width * 0.88f, -size.height * 0.05f)
-    )
-}
+/** Page background: one flat colour, so the artwork is the only thing with light in it. */
+fun Modifier.appBackground(): Modifier = this.drawBehind { drawRect(Bg) }
 
-/** Soft, slightly coloured shadow used to lift focused cards off the canvas. */
-fun Modifier.softShadow(shape: Shape, elevation: Dp = 10.dp, tint: Color = Accent): Modifier =
+/** Soft neutral shadow under dialogs and floating panels. */
+fun Modifier.softShadow(shape: Shape, elevation: Dp = 10.dp, tint: Color = Color.Black): Modifier =
     this.shadow(elevation, shape, clip = false, ambientColor = tint.copy(alpha = 0.10f), spotColor = tint.copy(alpha = 0.28f))
 
-/** Frosted surface: translucent fill + hairline edge. Used for rails, sheets and secondary cards. */
+/** Width of the ring around the item the remote is on: the one mark of focus on every card, row and tile. */
+val FocusRing = 3.dp
+
+/**
+ * Flat surface for rows, chips and secondary cards. At rest it is a quiet fill with no outline (the light theme keeps a
+ * hairline, white on near-white needs one); the selected item is tinted; the focused one also gets the accent ring.
+ */
 fun Modifier.glass(
     shape: Shape = RoundedCornerShape(Radius.card),
     focused: Boolean = false,
@@ -143,21 +134,13 @@ fun Modifier.glass(
     tint: Color = Accent
 ): Modifier = this
     .clip(shape)
-    .background(
+    .background(if (focused || selected) tint.copy(alpha = 0.16f) else GlassFill)
+    .then(
         when {
-            focused -> Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), tint.copy(alpha = 0.08f)))
-            selected -> Brush.verticalGradient(listOf(tint.copy(alpha = 0.18f), tint.copy(alpha = 0.07f)))
-            else -> Brush.verticalGradient(listOf(GlassFill, GlassFill.copy(alpha = GlassFill.alpha * 0.6f)))
+            focused -> Modifier.border(FocusRing, tint, shape)
+            Ui.dark -> Modifier
+            else -> Modifier.border(1.dp, if (selected) tint.copy(alpha = 0.55f) else GlassBorder, shape)
         }
-    )
-    .border(
-        if (focused) 2.dp else 1.dp,
-        when {
-            focused -> tint.copy(alpha = 0.9f)
-            selected -> tint.copy(alpha = 0.55f)
-            else -> GlassBorder
-        },
-        shape
     )
 
 /**

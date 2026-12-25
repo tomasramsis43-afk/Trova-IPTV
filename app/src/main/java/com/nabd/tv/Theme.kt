@@ -1,7 +1,17 @@
 ﻿package com.nabd.tv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+
+/** Almarai (SIL Open Font License, see assets/licenses): one clear face for Arabic and Latin, shipped so every box shows the same letters. */
+val AppFont = FontFamily(
+    Font(R.font.almarai_regular, FontWeight.Normal),
+    Font(R.font.almarai_bold, FontWeight.Bold),
+    Font(R.font.almarai_extrabold, FontWeight.ExtraBold)
+)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -28,6 +38,8 @@ fun AppTheme(content: @Composable () -> Unit) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.tv.material3.LocalContentColor provides Ink,
                     androidx.compose.material3.LocalContentColor provides Ink,
+                    androidx.tv.material3.LocalTextStyle provides androidx.tv.material3.LocalTextStyle.current.copy(fontFamily = AppFont),
+                    androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = AppFont),
                     LocalDevice provides rememberDevice(),
                     // The whole interface is Arabic, so it must read right-to-left even on a TV box
                     // that was set up with an English system locale. Screens that hold technical,

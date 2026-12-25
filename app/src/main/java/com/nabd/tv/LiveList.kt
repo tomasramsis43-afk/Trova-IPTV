@@ -42,7 +42,7 @@ internal fun progShare(p: Prog, now: Long = System.currentTimeMillis()): Float =
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun LiveRow(vm: AppViewModel, ch: Channel, onFocused: (Channel) -> Unit, modifier: Modifier = Modifier) {
+fun LiveRow(vm: AppViewModel, ch: Channel, onFocused: (Channel) -> Unit, modifier: Modifier = Modifier, beside: () -> List<String> = { emptyList() }) {
     val d = LocalDevice.current
     val key = ch.url + ch.id
     val fr = rememberCardFocus(vm, key)
@@ -56,7 +56,7 @@ fun LiveRow(vm: AppViewModel, ch: Channel, onFocused: (Channel) -> Unit, modifie
         modifier
             .fillMaxWidth()
             .focusRequester(fr)
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) { vm.lastFocusKey = key; onFocused(ch) } }
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) { vm.cardFocused(key, beside()); onFocused(ch) } else vm.cardLeft(key) }
             .clip(shape)
             .background(if (focused) Ink else Color.Transparent)
             .remoteLongPress { vm.channelMenu(ch) }
