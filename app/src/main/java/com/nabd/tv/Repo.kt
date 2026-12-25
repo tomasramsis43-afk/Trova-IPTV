@@ -277,7 +277,7 @@ class Repo(private val ctx: Context, val store: Store) {
         val (b, u, pass) = xt() ?: return null
         val fmt = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         val minutes = ((p.stop - p.start) / 60_000L).coerceAtLeast(1)
-        return "$b/timeshift/${XtreamLimits.pathSegment(u)}/${XtreamLimits.pathSegment(pass)}/$minutes/${fmt.format(Date(p.start + offset))}/${streamIdOf(c.url)}.ts"
+        return "$b/timeshift/${XtreamLimits.pathSegment(u)}/${XtreamLimits.pathSegment(pass)}/$minutes/${fmt.format(Date(p.start))}/${streamIdOf(c.url)}.ts"
     }
 
     /* ───────────── VOD ───────────── */
