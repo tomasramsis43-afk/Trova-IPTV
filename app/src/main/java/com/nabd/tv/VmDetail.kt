@@ -98,7 +98,7 @@ internal fun AppViewModel.showDetail(c: Channel, push: Boolean) {
             try {
                 val fresh = repo.loadEpisodes(c.url.removePrefix("series:").toInt())
                 val known = epListCache[c.url].orEmpty().associateBy { it.url }
-                val merged = fresh.map { e -> known[e.url]?.image?.let { e.copy(image = it) } ?: e }
+                val merged = fresh.map { e -> known[e.url]?.let { k -> e.copy(image = k.image ?: e.image, plot = e.plot.ifBlank { k.plot }) } ?: e }
                 if (merged.isNotEmpty()) epListCache[c.url] = merged
                 if (detail?.url != c.url) return@launch
                 episodes = merged
@@ -162,15 +162,15 @@ fun AppViewModel.closeDetail() {
 
 fun AppViewModel.selectSeason(n: Int) { season = n; detail?.let { loadStills(it, n) } }
 
-/** Fetches real TMDB stills for one season (lazy: only the season on screen) and merges them into [episodes]. */
+/** Fetches real pictures, and the stories the provider did not send, for one season (lazy: only the season on screen) and merges them into [episodes]. */
 internal fun AppViewModel.loadStills(c: Channel, n: Int) {
     val k = "${c.url}:$n"
     if (!stillsRequested.add(k)) return
     viewModelScope.launch {
-        val m = repo.episodeStills(c.name, n)
+        val m = repo.episodeExtras(c.name, n)
         if (m.isEmpty()) { stillsRequested.remove(k); return@launch }
         if (detail?.url != c.url) return@launch
-        episodes = episodes.map { e -> if (e.season == n) m[e.num]?.let { e.copy(image = it) } ?: e else e }
+        episodes = episodes.map { e -> if (e.season == n) m[e.num]?.let { x -> e.copy(image = x.image ?: e.image, plot = e.plot.ifBlank { x.plot }) } ?: e else e }
         if (episodes.isNotEmpty()) epListCache[c.url] = episodes
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,7 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,9 +58,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * Movie / series page on TV. It opens on the bare picture with only the name on it: left / right step to the previous / next
@@ -71,6 +80,7 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
     val edge = edgePad(d)
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val heroFocus = remember { FocusRequester() }
     // Coming back from an episode opens the page itself, where the episode row takes the focus a moment later.
     var hero by remember { mutableStateOf(!(isSeries && vm.epFocusUrl != null)) }
@@ -80,6 +90,16 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
     val fullFocus = remember { FocusRequester() }
     var showFull by remember { mutableStateOf(false) }
     var fullWasOpen by remember { mutableStateOf(false) }
+    // The episodes are read against a quiet, blurred copy of the picture; the title and the buttons keep the sharp one.
+    var inEpisodes by remember(c.url) { mutableStateOf(false) }
+    val episodesTop = remember { intArrayOf(0) }
+    val low by remember(c.url) { derivedStateOf { isSeries && (inEpisodes || scroll.value > 0) } }
+    val soft = animateFloatAsState(if (low) 1f else 0f, tween(300), label = "softBackdrop")
+    LaunchedEffect(inEpisodes) {
+        if (!inEpisodes) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }        // after the page's own scroll to the focused card, which this one replaces
+        scroll.animateScrollTo((episodesTop[0] - with(density) { 28.dp.roundToPx() }).coerceAtLeast(0))
+    }
     BackHandler { vm.closeDetail() }
     BackHandler(enabled = showFull) { showFull = false }
     LaunchedEffect(showFull) {
@@ -104,6 +124,7 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
         }
     ) {
         TvBackdrop(vm, c, wash = { page.value })
+        if (isSeries) SoftBackdrop(ArtStore.get(c).pick(true)) { soft.value * page.value }
         HeroTitle(
             c, shown = { 1f - page.value }, onStep = { vm.stepDetail(it) }, onDown = { runCatching { playFocus.requestFocus() } }, onPlay = mainAction(vm, c, isSeries).second,
             // Above the page only while it is the active one, so an air mouse reaches whatever is visible.
@@ -112,8 +133,9 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
         Column(
             Modifier.fillMaxSize().graphicsLayer { alpha = page.value; translationY = (1f - page.value) * 72.dp.toPx() }
                 .onFocusChanged { if (it.hasFocus) hero = false }
-                .verticalScroll(scroll).padding(top = 48.dp, bottom = 32.dp)
+                .verticalScroll(scroll).padding(bottom = 32.dp)
         ) {
+            Spacer(Modifier.height(48.dp))
             // The text side and the buttons always show together: focus coming back up here returns the page to its top.
             Column(
                 Modifier.padding(start = edge.start, end = edge.end)
@@ -150,7 +172,9 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            if (isSeries) {
+            if (isSeries) Column(
+                Modifier.onGloballyPositioned { episodesTop[0] = it.positionInParent().y.roundToInt() }.onFocusChanged { inEpisodes = it.hasFocus }
+            ) {
                 if (vm.episodes.map { it.season }.distinct().size == 1) Text(
                     tr(R.string.detail_episodes), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(start = edge.start)
                 )
@@ -169,6 +193,17 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
         if (showFull && info != null) FullDetails(
             c.name, tr(if (isSeries) R.string.detail_type_series else R.string.detail_type_movie), info, fullFocus, edge, narrow = false
         ) { showFull = false }
+    }
+}
+
+/** Blurred, dimmed copy of the title's picture, faded in by [shown] (read only while drawing). */
+@Composable
+private fun SoftBackdrop(url: String?, shown: () -> Float) {
+    if (url.isNullOrBlank()) return
+    val ctx = LocalContext.current
+    val req = remember(url) { ImageRequest.Builder(ctx).data(url).size(256, 144).transformations(SoftBlur).build() }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.background(Bg)) {
+        AsyncImage(model = req, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.5f))
     }
 }
 

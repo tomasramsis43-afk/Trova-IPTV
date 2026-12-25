@@ -553,16 +553,16 @@ class Repo(private val ctx: Context, val store: Store) {
 
     private val tmdbIds = HashMap<String, Int>()
     private val tmdbMiss = HashSet<String>()
-    private val stillCache = HashMap<String, Map<Int, String>>()
+    private val stillCache = HashMap<String, Map<Int, EpisodeExtra>>()
 
     private fun norm(t: String) = t.lowercase().replace(Regex("""[^\p{L}\p{N}]"""), "")
 
     /**
-     * Real episode stills for one season from TMDB, keyed by episode number. The series is accepted only when its
+     * Real episode stills and stories (in the app language) for one season from TMDB, keyed by episode number. The series is accepted only when its
      * TMDB title equals the provider title (exact match after normalising); otherwise nothing is returned,
      * so an image is never attached to the wrong show.
      */
-    suspend fun tmdbStills(title: String, season: Int): Map<Int, String> = withContext(Dispatchers.IO) {
+    private suspend fun tmdbEpisodes(title: String, season: Int): Map<Int, EpisodeExtra> = withContext(Dispatchers.IO) {
         val key = store.tmdbKey
         if (key.isBlank() || season <= 0) return@withContext emptyMap()
         val clean = title.replace(Regex("""[\[(].*?[\])]"""), " ").replace(Regex("""\s+"""), " ").trim()
@@ -585,15 +585,18 @@ class Repo(private val ctx: Context, val store: Store) {
                 synchronized(tmdbIds) { if (found != null) tmdbIds[want] = found else if (res != null) tmdbMiss.add(want) }
                 found
             } ?: return@withContext emptyMap()
-            val ck = "$id:$season"
+            val lang = Lang.code
+            val ck = "$id:$season:$lang"
             synchronized(stillCache) { stillCache[ck] }?.let { return@withContext it }
-            val eps = get("https://api.themoviedb.org/3/tv/$id/season/$season?api_key=${Uri.encode(key)}&language=ar")
+            val eps = get("https://api.themoviedb.org/3/tv/$id/season/$season?api_key=${Uri.encode(key)}&language=$lang")
                 ?.optJSONArray("episodes") ?: return@withContext emptyMap()
-            val out = HashMap<Int, String>()
+            val out = HashMap<Int, EpisodeExtra>()
             for (i in 0 until eps.length()) {
                 val e = eps.getJSONObject(i)
                 val path = str(e, "still_path")
-                if (path.isNotBlank()) out[e.optInt("episode_number")] = "https://image.tmdb.org/t/p/w780$path"
+                val plot = str(e, "overview").take(XtreamLimits.MAX_FIELD_CHARS)
+                if (path.isNotBlank() || plot.isNotBlank()) out[e.optInt("episode_number")] =
+                    EpisodeExtra(if (path.isNotBlank()) "https://image.tmdb.org/t/p/w780$path" else null, plot)
             }
             synchronized(stillCache) { stillCache[ck] = out }
             out
@@ -604,14 +607,14 @@ class Repo(private val ctx: Context, val store: Store) {
 
     private val tvmazeIds = HashMap<String, Int>()
     private val tvmazeMiss = HashSet<String>()
-    private val tvmazeEps = HashMap<Int, Map<Pair<Int, Int>, String>>()
+    private val tvmazeEps = HashMap<Int, Map<Pair<Int, Int>, EpisodeExtra>>()
 
     /**
-     * Real episode images for one season from TVmaze (https://api.tvmaze.com), keyed by episode number.
+     * Real episode images and (English) stories for one season from TVmaze (https://api.tvmaze.com), keyed by episode number.
      * The show is accepted only when its TVmaze name equals the provider title (exact match after normalising),
      * so an image is never attached to the wrong series. One request per show (all seasons) is cached.
      */
-    suspend fun tvmazeStills(title: String, season: Int): Map<Int, String> = withContext(Dispatchers.IO) {
+    private suspend fun tvmazeEpisodes(title: String, season: Int): Map<Int, EpisodeExtra> = withContext(Dispatchers.IO) {
         if (season <= 0) return@withContext emptyMap()
         val clean = title.replace(Regex("""[\[(].*?[\])]"""), " ").replace(Regex("""\s+"""), " ").trim()
         val want = norm(clean)
@@ -634,12 +637,13 @@ class Repo(private val ctx: Context, val store: Store) {
             } ?: return@withContext emptyMap()
             val all = synchronized(tvmazeEps) { tvmazeEps[id] } ?: run {
                 val eps = getArr("https://api.tvmaze.com/shows/$id/episodes") ?: return@withContext emptyMap()
-                val m = HashMap<Pair<Int, Int>, String>()
+                val m = HashMap<Pair<Int, Int>, EpisodeExtra>()
                 for (i in 0 until eps.length()) {
                     val e = eps.getJSONObject(i)
-                    val img = e.optJSONObject("image") ?: continue
-                    val url = str(img, "original").ifBlank { str(img, "medium") }
-                    if (url.isNotBlank()) m[e.optInt("season") to e.optInt("number")] = url.replace("http://", "https://")
+                    val url = e.optJSONObject("image")?.let { img -> str(img, "original").ifBlank { str(img, "medium") } }.orEmpty()
+                    val plot = plainText(str(e, "summary")).take(XtreamLimits.MAX_FIELD_CHARS)
+                    if (url.isNotBlank() || plot.isNotBlank()) m[e.optInt("season") to e.optInt("number")] =
+                        EpisodeExtra(url.replace("http://", "https://").ifBlank { null }, plot)
                 }
                 synchronized(tvmazeEps) { tvmazeEps[id] = m }
                 m
@@ -648,10 +652,24 @@ class Repo(private val ctx: Context, val store: Store) {
         } catch (_: Exception) { emptyMap() }
     }
 
-    /** Episode stills for a season: TVmaze (no key needed); TMDB fills in only when the user entered a TMDB key. */
-    suspend fun episodeStills(title: String, season: Int): Map<Int, String> {
-        val tmdb = if (store.tmdbKey.isNotBlank()) tmdbStills(title, season) else emptyMap()
-        return tmdb + tvmazeStills(title, season)
+    /** Pictures and stories of a season's episodes: TVmaze (no key needed), and TMDB when the user entered a TMDB key. */
+    suspend fun episodeExtras(title: String, season: Int): Map<Int, EpisodeExtra> {
+        val tmdb = if (store.tmdbKey.isNotBlank()) tmdbEpisodes(title, season) else emptyMap()
+        return mergeExtras(tmdb, tvmazeEpisodes(title, season))
     }
 
+    suspend fun episodeStills(title: String, season: Int): Map<Int, String> =
+        episodeExtras(title, season).mapNotNull { (n, x) -> x.image?.let { n to it } }.toMap()
+
 }
+
+/** Picture from TVmaze first, story from TMDB first (it is in the app language); each fills in what the other lacks. */
+internal fun mergeExtras(tmdb: Map<Int, EpisodeExtra>, maze: Map<Int, EpisodeExtra>): Map<Int, EpisodeExtra> =
+    (tmdb.keys + maze.keys).associateWith { n ->
+        EpisodeExtra(maze[n]?.image ?: tmdb[n]?.image, tmdb[n]?.plot.orEmpty().ifBlank { maze[n]?.plot.orEmpty() })
+    }
+
+/** Text of a small HTML snippet (TVmaze summaries): tags dropped, the common entities decoded. */
+internal fun plainText(html: String): String = html.replace(Regex("(?i)</p>|<br ?/?>"), " ").replace(Regex("<[^>]*>"), "")
+    .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    .replace(Regex("""\s+"""), " ").trim()
