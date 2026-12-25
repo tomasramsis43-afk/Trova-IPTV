@@ -72,6 +72,9 @@ val Accent: Color get() = if (Ui.dark) pal.dark else pal.light
 val AccentFill: Color get() = if (Ui.dark) pal.fillDark else pal.light
 val Accent2: Color get() = if (Ui.dark) Color(0xFFE5B567) else Color(0xFF8A5F10)
 val OnAccent: Color get() = Color.White
+/** Accent and star colour of things drawn on artwork, which is dark behind them in both themes. */
+val AccentOnArt: Color get() = pal.dark
+val StarOnArt = Color(0xFFE5B567)
 
 val Bg: Color get() = if (Ui.dark) (if (Ui.black) Color.Black else Color(0xFF06121F)) else Color(0xFFF5F6FA)
 val Surf: Color get() = if (Ui.dark) (if (Ui.black) Color(0xFF0C0C0F) else Color(0xFF0C1B2B)) else Color.White

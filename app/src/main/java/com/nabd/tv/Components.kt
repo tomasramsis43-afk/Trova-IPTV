@@ -76,8 +76,8 @@ fun MBtn(
         if (icon != null && text.isNotEmpty()) Spacer(Modifier.width(8.dp))
         if (text.isNotEmpty()) androidx.compose.material3.Text(text, maxLines = 1, fontWeight = if (color == OnAccent) FontWeight.SemiBold else null, color = color)
     }
-    // A white ring is the one thing that always reads at TV distance, whatever the tint underneath.
-    val ring = if (focused) BorderStroke(2.dp, Color.White) else null
+    // The strongest contrast with the page, whatever the tint underneath: it has to read at TV distance.
+    val ring = if (focused) BorderStroke(2.dp, if (Ui.dark) Color.White else Ink) else null
     if (filled) Button(
         onClick = onClick, modifier = m, shape = shape, contentPadding = pad,
         border = ring,
@@ -87,7 +87,7 @@ fun MBtn(
         onClick = onClick, modifier = m, shape = shape, contentPadding = pad,
         border = ring ?: BorderStroke(1.dp, if (tint == AccentFill) Hairline else tint.copy(alpha = 0.45f)),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (focused) Color(0x2EFFFFFF) else GlassFill, contentColor = Ink
+            containerColor = if (!focused) GlassFill else if (Ui.dark) Color(0x2EFFFFFF) else Color.White, contentColor = Ink
         )
     ) { label(Ink) }
 }
@@ -379,7 +379,7 @@ fun PosterCard(
                 Modifier.align(Alignment.TopStart).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically
             ) {
-                if (ch.url in vm.favs) Text("★", fontSize = 12.sp, color = Accent2)
+                if (ch.url in vm.favs) Text("★", fontSize = 12.sp, color = StarOnArt)
                 if (locked) Text("🔒", fontSize = 12.sp)
             }
             vm.versionCounts[ch.url]?.takeIf { it > 1 && kindOf(ch) != Kind.Live }?.let { n ->
@@ -444,7 +444,7 @@ fun RatingPill(rating: String, modifier: Modifier = Modifier) {
         modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xCC05060A)).padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("★", fontSize = 12.sp, color = Accent2)
+        Text("★", fontSize = 12.sp, color = StarOnArt)
         Spacer(Modifier.width(3.dp))
         Text(rating, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
@@ -464,6 +464,10 @@ fun MetaChip(
         modifier = modifier.clip(RoundedCornerShape(7.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp)
     )
 }
+
+/** [MetaChip] on a page or dialog, where the background follows the theme. */
+@Composable
+fun PageChip(text: String, tint: Color = TextSecondary) = MetaChip(text, fg = tint, bg = tint.copy(alpha = 0.14f))
 
 /** Overlay used for the PIN pad, the context menu and the text prompt. */
 @OptIn(ExperimentalTvMaterial3Api::class)

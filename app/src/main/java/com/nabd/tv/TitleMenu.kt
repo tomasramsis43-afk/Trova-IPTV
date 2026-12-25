@@ -46,14 +46,14 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xEB07080C)).ignoreHeldOk()) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.95f)).ignoreHeldOk()) {
             val wide = maxWidth >= 720.dp
             val about: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.width(if (wide) 340.dp else 260.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF))) {
+                    Box(Modifier.width(if (wide) 340.dp else 260.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(SurfHigh)) {
                         AdaptiveArtImage(vm, c, landscape = true, modifier = Modifier.fillMaxSize(), cropFallback = true)
                     }
-                    Text(c.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(c.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val facts = listOfNotNull(
                         c.group.takeIf { it.isNotBlank() },
                         info?.year?.takeIf { it.isNotBlank() },
@@ -61,10 +61,10 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
                         info?.duration?.takeIf { it.isNotBlank() }
                     )
                     if (facts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        facts.forEach { MetaChip(it) }
+                        facts.forEach { PageChip(it) }
                     }
                     info?.plot?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, fontSize = 14.sp, color = Color(0xCCFFFFFF), maxLines = if (wide) 5 else 3, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
+                        Text(it, fontSize = 14.sp, color = TextSecondary, maxLines = if (wide) 5 else 3, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
                     }
                 }
             }
@@ -85,12 +85,12 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
                     if (kind == Kind.Movie) row(tr(R.string.menu_external)) { vm.openExternally(ctx, c) }
                     if (alts.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(tr(R.string.alt_sources).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0x99FFFFFF))
+                        Text(tr(R.string.alt_sources).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextMuted)
                         alts.forEach { a ->
                             Focusable(onClick = { close(); if (kind == Kind.Movie) vm.play(a) else vm.open(a) }, modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                                     Text(a.name, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (a.group.isNotBlank()) Text(a.group, fontSize = 12.sp, color = Color(0x99FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (a.group.isNotBlank()) Text(a.group, fontSize = 12.sp, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

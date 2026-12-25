@@ -513,7 +513,7 @@ private fun HomeHero(
         Box(Modifier.fillMaxSize().fadeOutBottom(0.55f)) {
         // 1. Artwork: wide backdrop, cropped (never stretched), subject kept in view.
         if (kind == Kind.Live) {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(SurfHigh, NavyDeep))))
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(if (Ui.dark) SurfHigh else Navy, NavyDeep))))
             AsyncImage(model = c.logo, contentDescription = c.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(if (d.tv) 40.dp else 24.dp).alpha(0.25f))
         } else {
             // Portrait screen = the portrait poster, landscape screen = the wide backdrop (same title id; either falls back to the other).
@@ -534,7 +534,7 @@ private fun HomeHero(
             if (kind != Kind.Live) {
                 Text(
                     tr(if (kind == Kind.Series) R.string.detail_type_series else R.string.detail_type_movie),
-                    fontSize = if (d.tv) 14.sp else 13.sp, fontWeight = FontWeight.Bold, color = Accent, maxLines = 1
+                    fontSize = if (d.tv) 14.sp else 13.sp, fontWeight = FontWeight.Bold, color = AccentOnArt, maxLines = 1
                 )
                 Spacer(Modifier.height(4.dp))
             }

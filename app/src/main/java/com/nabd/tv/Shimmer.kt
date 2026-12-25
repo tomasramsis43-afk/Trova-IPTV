@@ -30,7 +30,7 @@ fun Modifier.shimmer(phase: Float): Modifier = drawWithContent {
     val x = -w + phase * 3f * w
     drawRect(
         Brush.linearGradient(
-            listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), Color.Transparent),
+            listOf(Color.Transparent, Color.White.copy(alpha = if (Ui.dark) 0.09f else 0.65f), Color.Transparent),
             start = Offset(x, 0f), end = Offset(x + w, size.height)
         )
     )

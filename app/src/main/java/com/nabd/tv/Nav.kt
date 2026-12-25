@@ -235,7 +235,7 @@ private fun SectionItem(
         Spacer(Modifier.height(4.dp))
         Box(
             Modifier.width(underline).height(3.dp).clip(CircleShape)
-                .background(if (selected) Accent else Accent.copy(alpha = 0.55f))
+                .background((if (onArt) AccentOnArt else Accent).copy(alpha = if (selected) 1f else 0.55f))
         )
     }
 }
