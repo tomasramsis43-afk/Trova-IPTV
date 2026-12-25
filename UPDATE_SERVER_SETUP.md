@@ -11,7 +11,7 @@ This Node.js service exposes release metadata and streams the signed APK from th
 - Plan: Free
 - Health check path: `/health`
 - Environment variable: `GITHUB_TOKEN` (secret; never commit it)
-- Optional: `GITHUB_REPOSITORY=tomasramsis43-afk/NabdTV`
+- Optional: `GITHUB_REPOSITORY=tomasramsis43-afk/Trova-IPTV`
 
 Use a GitHub Fine-grained personal access token restricted to this repository, with **Contents: Read-only** permission. Add it directly in Render's Environment settings. Never place it in the Android app, source code, URL, or chat.
 

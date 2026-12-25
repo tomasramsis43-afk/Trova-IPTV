@@ -1,5 +1,5 @@
 {
-  "name": "nabdtv-update-service",
+  "name": "trova-update-service",
   "version": "1.0.0",
   "private": true,
   "description": "Private GitHub release proxy for TrovaTV Android updates",

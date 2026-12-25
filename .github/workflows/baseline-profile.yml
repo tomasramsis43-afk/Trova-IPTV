@@ -1,5 +1,5 @@
 name: Baseline Profile
-# Run by hand (Actions → Baseline Profile → Run workflow). Starts an emulator, records what code jolo runs at start-up
+# Run by hand (Actions → Baseline Profile → Run workflow). Starts an emulator, records what code the app runs at start-up
 # and while browsing, and commits the result as app/src/main/baseline-prof.txt on the branch it ran on.
 # Optional secret PROFILE_M3U_URL: a playlist used to log in during the recording, so the home screen, lists and player
 # are covered too (without it only start-up and the setup screen are recorded).

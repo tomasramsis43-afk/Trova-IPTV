@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Records which code runs while jolo starts and while the viewer moves around with the remote, so that code is compiled
+ * Records which code runs while the app starts and while the viewer moves around with the remote, so that code is compiled
  * ahead of time on install (faster start, no jank on the first scrolls).
  *
  * Without a provider login the app opens on the setup screen. When the workflow passes an M3U playlist url

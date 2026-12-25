@@ -1,8 +1,8 @@
-# jolo – Privacy
+# Trova TV – Privacy
 
 _Last updated: 10 December 2026_
 
-jolo is an IPTV / media player that runs on your device. **You do not need an account, and nothing about your viewing is sent to the developer.** Signing in with Google is optional and only used to sync your providers between your own devices, encrypted (see below).
+Trova TV is an IPTV / media player that runs on your device. **You do not need an account, and nothing about your viewing is sent to the developer.** Signing in with Google is optional and only used to sync your providers between your own devices, encrypted (see below).
 
 ## What is stored, and where
 Everything is stored on your device only: your provider login (encrypted with a key held in the Android Keystore), M3U / Xtream / guide links, favourites, watch history, profiles, parental PIN (stored as a salted hash), settings and recordings.
@@ -36,7 +36,7 @@ While the sign-in page is open on a TV, the TV runs a small web server on your l
 This is not a substitute for a trusted network. The page itself is still delivered over HTTP, so a device that can *modify* traffic on the LAN (not merely listen) could replace the page. Only pair on a private Wi-Fi/LAN you trust, never on public or shared networks, and leave the sign-in page when you are done. Anyone who can see the QR code can submit a provider, which is the point of showing it.
 
 ## Content
-jolo does not provide, host or sell any channels, movies or series. All content comes from the provider you add. You are responsible for having the right to watch it.
+Trova TV does not provide, host or sell any channels, movies or series. All content comes from the provider you add. You are responsible for having the right to watch it.
 
 ## Contact
 Open an issue on the project's GitHub page.

@@ -15,7 +15,9 @@ import androidx.tvprovider.media.tv.WatchNextProgram
  * without a TV provider (phones, boxes with a stripped launcher) it silently does nothing.
  */
 object WatchNext {
-    private const val SCHEME = "jolo"
+    const val SCHEME = "trova"
+    /** Tiles and widgets made before the rename still carry this one. */
+    private const val OLD_SCHEME = "jolo"
     private val lastSync = HashMap<String, Long>()
 
     private fun intentFor(ctx: Context, url: String): Intent =
@@ -28,7 +30,7 @@ object WatchNext {
 
     /** The media url a Watch Next tile asked us to resume, or null for any other intent. */
     fun urlFrom(intent: Intent?): String? =
-        intent?.data?.takeIf { it.scheme == SCHEME }?.let { it.getQueryParameter("k") ?: it.getQueryParameter("u") }
+        intent?.data?.takeIf { it.scheme == SCHEME || it.scheme == OLD_SCHEME }?.let { it.getQueryParameter("k") ?: it.getQueryParameter("u") }
 
     /** Opaque id for a media url, so the intent / launcher row never carries the stream url (it may embed credentials). */
     fun keyOf(url: String): String =

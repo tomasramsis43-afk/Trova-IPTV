@@ -55,7 +55,7 @@ object Ui {
 /** Accent colour choices: text/outline tone on dark, solid fill on dark (white text stays readable), and the single tone used on light. */
 class AccentPalette(val dark: Color, val fillDark: Color, val light: Color)
 val AccentPalettes = listOf(
-    AccentPalette(Color(0xFF2FD3C5), Color(0xFF0F7F76), Color(0xFF0F766E)),   // jolo teal (default, the logo's colour)
+    AccentPalette(Color(0xFF2FD3C5), Color(0xFF0F7F76), Color(0xFF0F766E)),   // teal (default, the logo's colour)
     AccentPalette(Color(0xFF4FD1C5), Color(0xFF1B7E76), Color(0xFF0F766E)),   // teal
     AccentPalette(Color(0xFFFF8FB1), Color(0xFFD63E75), Color(0xFFC2255C)),   // rose
     AccentPalette(Color(0xFFFFC857), Color(0xFFA15E0A), Color(0xFF9A6B12)),   // amber
