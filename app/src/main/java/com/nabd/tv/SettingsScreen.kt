@@ -123,7 +123,7 @@ fun SettingsScreen(vm: AppViewModel) {
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun TvSettings(vm: AppViewModel, s: Store, d: Device, upd: (() -> Unit) -> Unit) {
-    var page by rememberSaveable { mutableStateOf(SettingsPage.entries.first()) }
+    var page by rememberSaveable { mutableStateOf(vm.settingsStart ?: SettingsPage.entries.first()) }
     var inOptions by remember { mutableStateOf(false) }
     val reqs = remember { SettingsPage.entries.associateWith { FocusRequester() } }
     LaunchedEffect(Unit) { reqs.getValue(page).focusWhenReady() }

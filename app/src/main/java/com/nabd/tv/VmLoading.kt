@@ -238,7 +238,11 @@ fun AppViewModel.openSetup() { back = Screen.Main; screen = Screen.Setup }
 
 fun AppViewModel.closeSetup() { if (all.isNotEmpty()) screen = Screen.Main }
 
-fun AppViewModel.openSettings() { if (profile.kids) requirePin(tx(R.string.pin_enter)) { screen = Screen.Settings } else screen = Screen.Settings }
+/** [page] = the area to open on; null = the start of the settings. */
+fun AppViewModel.openSettings(page: SettingsPage? = null) {
+    val open = { settingsStart = page; screen = Screen.Settings }
+    if (profile.kids) requirePin(tx(R.string.pin_enter)) { open() } else open()
+}
 
 fun AppViewModel.closeSettings() { restoreFocus = true; screen = Screen.Main; bump() }
 

@@ -143,6 +143,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** An account sync is running (Settings shows it on the "Sync now" row). */
     var syncBusy by mutableStateOf(false)
     var account by mutableStateOf(GoogleAuth.user()?.uid)
+    /** Area the settings open on (see openSettings). */
+    internal var settingsStart: SettingsPage? = null
 
     /* ───────── content ───────── */
     var all by mutableStateOf<List<Channel>>(emptyList()); internal set
