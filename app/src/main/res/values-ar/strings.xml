@@ -906,4 +906,6 @@
     <string name="act_resume">استكمال</string>
     <string name="act_continue_ep">متابعة %1$s</string>
     <string name="act_play_ep">تشغيل %1$s</string>
+    <string name="player_menu">المزيد</string>
+    <string name="player_next_in">الحلقة التالية بعد %1$d ث</string>
 </resources>

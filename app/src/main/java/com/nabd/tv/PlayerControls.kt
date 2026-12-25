@@ -218,6 +218,7 @@ fun PlayerButton(
     val h = if (big) 58.dp else if (LocalDevice.current.tv) 44.dp else 48.dp
     val fg = when {
         !enabled -> Color(0x66FFFFFF)
+        focused -> OverlayOnFocus
         active -> OnAccent
         else -> Color.White
     }
@@ -230,15 +231,15 @@ fun PlayerButton(
             .background(
                 when {
                     !enabled -> Color(0x33101010)
+                    focused -> OverlayFocus
                     active -> AccentFill
-                    focused -> Color(0xFF2A2F55)
                     else -> Color(0xAA151824)
                 }
             )
             .border(
-                if (focused) 3.dp else 1.dp,
+                1.dp,
                 when {
-                    focused -> Color.White
+                    focused -> OverlayFocus
                     active -> Accent
                     else -> OverlayLine
                 },
@@ -260,6 +261,26 @@ fun PlayerButton(
     }
 }
 
+/** Quiet text button of the TV control bar and its cards: plain at rest, solid light under the remote. */
+@Composable
+fun PlayerPill(
+    label: String, modifier: Modifier = Modifier, filled: Boolean = false, description: String? = null,
+    focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier.height(42.dp).widthIn(min = 42.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (focused) OverlayFocus else if (filled) Color(0x24EAF7FF) else Color.Transparent)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (focused) OverlayOnFocus else Color.White, maxLines = 1) }
+}
+
 /** Round icon-like button (play, close, lock...). */
 @Composable
 fun PlayerRoundButton(
@@ -276,7 +297,7 @@ fun PlayerRoundButton(
     var focused by remember { mutableStateOf(false) }
     // On touch screens the tappable area is at least 48dp even when the visible circle is smaller.
     val hit = if (LocalDevice.current.touch) maxOf(size, 48) else size
-    val fg = if (enabled) Color.White else Color(0x66FFFFFF)
+    val fg = if (!enabled) Color(0x66FFFFFF) else if (focused) OverlayOnFocus else Color.White
     Box(
         modifier
             .size(hit.dp)
@@ -289,8 +310,8 @@ fun PlayerRoundButton(
     ) {
         Box(
             Modifier.size(size.dp).clip(CircleShape)
-                .background(if (active) AccentFill else if (focused) Color(0xFF2A2F55) else Color(0xAA151824))
-                .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else OverlayLine, CircleShape),
+                .background(if (focused) OverlayFocus else if (active) AccentFill else Color(0xAA151824))
+                .border(1.dp, if (focused) OverlayFocus else OverlayLine, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (icon != null) NIcon(icon, fg, (size * 0.46f).dp)
@@ -322,6 +343,7 @@ fun PlayerTimeline(
     val frac = if (duration > 0) (pos.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val bufferFrac = if (duration > 0) (ui.buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val showPreview = dragPos != null || focused
+    val tv = LocalDevice.current.tv
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxWidth()) {
@@ -334,8 +356,9 @@ fun PlayerTimeline(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ScrubThumbnail(thumbnails, pos)
-                        Spacer(Modifier.height(4.dp))
-                        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xDD000000)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+                        // TV: the time is already readable at the start of the bar, so only the picture (when there is one) shows.
+                        if (!tv || dragPos != null) Spacer(Modifier.height(4.dp))
+                        if (!tv || dragPos != null) Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xDD000000)).padding(horizontal = 12.dp, vertical = 5.dp)) {
                             Text(
                                 fmtTime(pos) + (if (dragPos != null) "  (${if (pos >= ui.position) "+" else "−"}${fmtTime(kotlin.math.abs(pos - ui.position))})" else ""),
                                 color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
@@ -347,17 +370,18 @@ fun PlayerTimeline(
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    fmtTime(pos), color = Color.White, fontSize = 12.sp,
+                    fmtTime(pos), color = Color.White, fontSize = if (tv) 15.sp else 12.sp, fontWeight = if (tv) FontWeight.Bold else null,
                     modifier = Modifier.widthIn(min = 54.dp)
                 )
-                Text(
+                if (tv) Spacer(Modifier.width(14.dp))
+                else Text(
                     " / " + fmtTime(duration), color = OverlayText, fontSize = 12.sp,
                     modifier = Modifier.widthIn(min = 58.dp)
                 )
                 BoxWithConstraints(
                     Modifier
                         .weight(1f)
-                        .height(if (LocalDevice.current.tv) 34.dp else 40.dp)
+                        .height(if (tv) 34.dp else 40.dp)
                         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                         .onFocusChanged { focused = it.isFocused }
                         .onPreviewKeyEvent { ev ->
@@ -421,17 +445,18 @@ fun PlayerTimeline(
                         Box(Modifier.offset(x = maxWidth * b - 8.dp).size(8.dp).clip(CircleShape).background(Color(0xFFFFD54F)))
                     }
 
-                    if (focused || dragPos != null) {
+                    if (tv || focused || dragPos != null) {
+                        val knob = if (tv && !focused) 12.dp else 18.dp
                         Box(
-                            Modifier.offset(x = (maxWidth * frac).coerceIn(0.dp, maxWidth - 14.dp) - 9.dp)
-                                .size(18.dp).clip(CircleShape).background(Color.White)
-                                .border(2.dp, Accent, CircleShape)
+                            Modifier.offset(x = (maxWidth * frac).coerceIn(0.dp, maxWidth - 14.dp) - knob / 2)
+                                .size(knob).clip(CircleShape).background(Color.White)
+                                .then(if (tv && !focused) Modifier else Modifier.border(2.dp, Accent, CircleShape))
                         )
                     }
                 }
                 Text(
-                    "−" + fmtTime((duration - pos).coerceAtLeast(0)), color = OverlayText,
-                    fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 62.dp)
+                    if (tv) fmtTime(duration) else "−" + fmtTime((duration - pos).coerceAtLeast(0)), color = OverlayText,
+                    fontSize = if (tv) 15.sp else 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 62.dp)
                 )
             }
         }
@@ -493,7 +518,7 @@ fun ResumePrompt(position: Long, onResume: () -> Unit, onRestart: () -> Unit) {
     LaunchedEffect(Unit) { focus.focusWhenReady() }
     Box(Modifier.fillMaxSize().background(OverlayScrim), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 420.dp).background(Color(0xF0121622), RoundedCornerShape(20.dp))
+            Modifier.widthIn(max = 420.dp).background(OverlayPanel, RoundedCornerShape(20.dp))
                 .border(1.dp, OverlayLine, RoundedCornerShape(20.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -521,7 +546,7 @@ fun PlayerErrorCard(
     LaunchedEffect(Unit) { focus.focusWhenReady() }
     Box(Modifier.fillMaxSize().background(OverlayScrimStrong), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 480.dp).background(Color(0xF0121622), RoundedCornerShape(20.dp))
+            Modifier.widthIn(max = 480.dp).background(OverlayPanel, RoundedCornerShape(20.dp))
                 .border(1.dp, OverlayLine, RoundedCornerShape(20.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -562,7 +587,7 @@ fun TimeJumpDialog(current: Long, duration: Long, onJump: (Long) -> Unit, onDism
 
     Box(Modifier.fillMaxSize().background(Color(0xAA000000)).clickable { onDismiss() }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 520.dp).background(Color(0xF0121622), RoundedCornerShape(20.dp))
+            Modifier.widthIn(max = 520.dp).background(OverlayPanel, RoundedCornerShape(20.dp))
                 .border(1.dp, OverlayLine, RoundedCornerShape(20.dp)).padding(24.dp)
                 .clickable(enabled = false) {},
             horizontalAlignment = Alignment.CenterHorizontally

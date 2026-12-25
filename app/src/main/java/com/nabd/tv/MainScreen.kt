@@ -631,7 +631,7 @@ private fun GroupItem(vm: AppViewModel, g: String, modifier: Modifier = Modifier
         modifier = modifier, zoom = 1.03f, shape = RoundedCornerShape(10.dp)
     ) {
         Text(
-            vm.groupLabel(g), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp,
+            vm.groupLabel(g), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (LocalDevice.current.tv) 15.sp else 13.sp,
             fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
             color = if (sel) Accent else if (Ui.dark) Ink.copy(alpha = 0.82f) else Ink,
             modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = LocalDevice.current.control).wrapContentHeight(Alignment.CenterVertically)
@@ -716,7 +716,7 @@ private fun BrowseTab(vm: AppViewModel, d: Device) {
             }
             Spacer(Modifier.width(d.gap + 6.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr(R.string.items_count, if (showCont) cont.size else items.size), color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+                if (!d.tv) Text(tr(R.string.items_count, if (showCont) cont.size else items.size), color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
                 Grid(Modifier.weight(1f))
             }
             if (livePane) {

@@ -81,13 +81,13 @@ fun ChannelPanel(vm: AppViewModel, current: Channel, onClose: () -> Unit, modifi
     LaunchedEffect(Unit) { fr.focusWhenReady() }
     val dev = LocalDevice.current
     Column(
-        modifier.fillMaxWidth(0.5f).widthIn(max = 320.dp).fillMaxHeight().background(Color(0xEE0B0F14))
+        modifier.fillMaxWidth(0.5f).widthIn(max = if (dev.tv) 380.dp else 320.dp).fillMaxHeight().background(OverlayPanel)
             .padding(horizontal = if (dev.tv) 36.dp else 12.dp, vertical = if (dev.tv) 27.dp else 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(S(R.string.x_channels_title, list.size), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.weight(1f))
-            Text("✕", color = TextSecondary, fontSize = 18.sp, modifier = Modifier.clickable { onClose() }.padding(8.dp))
+            if (!dev.tv) Text("✕", color = TextSecondary, fontSize = 18.sp, modifier = Modifier.clickable { onClose() }.padding(8.dp))
         }
         Spacer(Modifier.height(8.dp))
         LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -116,21 +116,24 @@ fun LiveInfoPane(vm: AppViewModel, ch: Channel?, modifier: Modifier = Modifier) 
     ) {
         if (ch == null) return@Column
         val (now, next) = vm.nowNext(ch)
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(SurfHigh), contentAlignment = Alignment.Center) {
-            ChannelLogo(ch, Modifier.fillMaxWidth(0.6f).fillMaxHeight(0.6f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChannelLogo(ch, Modifier.size(width = 104.dp, height = 66.dp))
+            Spacer(Modifier.weight(1f))
             Text(
                 "● " + tr(R.string.live_now_badge), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFE5233A)).padding(horizontal = 8.dp, vertical = 2.dp)
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFFE5233A)).padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(ch.name, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (now != null) {
             val left = ((now.stop - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0L)
             Text(tr(R.string.live_now_left, left), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Accent)
             Text(now.title, fontSize = 17.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (now.desc.isNotBlank()) Text(now.desc, fontSize = 13.sp, color = TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Hairline)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progShare(now)).background(Accent))
+            }
+            if (now.desc.isNotBlank()) Text(now.desc, fontSize = 13.sp, color = TextSecondary, maxLines = 5, overflow = TextOverflow.Ellipsis)
         } else {
             Text(tr(R.string.live_no_guide), fontSize = 14.sp, color = TextSecondary)
         }
@@ -138,10 +141,10 @@ fun LiveInfoPane(vm: AppViewModel, ch: Channel?, modifier: Modifier = Modifier) 
         // Actions for this channel: Left from the list reaches them (Right goes back).
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MBtn(tr(R.string.live_watch), icon = Ic.Play) { vm.open(ch) }
+            PageBtn(tr(R.string.live_watch), primary = true, icon = Ic.Play) { vm.open(ch) }
             val fav = ch.url in vm.favs
-            MBtn(if (fav) "★" else "☆", filled = false, description = tr(if (fav) R.string.cap_fav_remove else R.string.cap_fav_add)) { vm.toggleFav(ch) }
-            if (now != null && ch.hasCatchup) MBtn("↺", filled = false, description = tr(R.string.a_e2994e5b)) { vm.playCatchup(ch, now) }
+            PageBtn(if (fav) "★" else "☆", selected = fav, description = tr(if (fav) R.string.cap_fav_remove else R.string.cap_fav_add)) { vm.toggleFav(ch) }
+            if (now != null && ch.hasCatchup) PageBtn("↺", description = tr(R.string.a_e2994e5b)) { vm.playCatchup(ch, now) }
         }
         Spacer(Modifier.weight(1f))
         Text(tr(R.string.live_keys_hint), fontSize = 12.sp, color = TextMuted)

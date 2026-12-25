@@ -58,10 +58,10 @@ internal fun BoxScope.PlayerStatusLayers(
             val (now, next) = vm.nowNext(c)
             Row(
                 Modifier.align(Alignment.BottomStart).padding(horizontal = 32.dp, vertical = 36.dp).widthIn(max = 520.dp)
-                    .background(OverlayScrimStrong, RoundedCornerShape(14.dp)).padding(14.dp),
+                    .background(OverlayPanel, RoundedCornerShape(14.dp)).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (c.number > 0) Text("${c.number}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Accent)
+                if (c.number > 0) Text("${c.number}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = OverlayText)
                 coil.compose.AsyncImage(model = c.logo, contentDescription = null, modifier = Modifier.size(44.dp))
                 Column(Modifier.weight(1f, fill = false)) {
                     Text((if (c.url in vm.favs) "★ " else "") + c.name, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
@@ -84,10 +84,11 @@ internal fun BoxScope.PlayerStatusLayers(
     if (showSkip && !vm.inPip && !ui.locked) {
         Box(
             Modifier.align(Alignment.BottomEnd).padding(horizontal = 24.dp, vertical = 150.dp)
-                .background(OverlayScrimStrong, RoundedCornerShape(12.dp))
+                // Solid like a focused button: with the controls hidden, OK on the remote presses it.
+                .background(OverlayFocus, RoundedCornerShape(12.dp))
                 .clickable { doSkip() }
                 .padding(horizontal = 18.dp, vertical = 12.dp)
-        ) { Text(S(skipLabel), color = Accent, fontSize = 15.sp) }
+        ) { Text(S(skipLabel), color = OverlayOnFocus, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
     }
 
     GestureHud(feedback, Modifier.align(Alignment.Center))

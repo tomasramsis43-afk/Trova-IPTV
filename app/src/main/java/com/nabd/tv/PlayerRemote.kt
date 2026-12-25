@@ -78,6 +78,9 @@ internal fun PlayerCore.handleRemoteKey(ev: KeyEvent): Boolean {
             ui.ping++
         }
 
+        // A small menu is open: the arrows move inside it (in live TV they would otherwise change the channel).
+        if (popup != null) { ui.ping++; return false }
+
         // Live TV: one fixed layout whatever the stream type (TS or HLS), so a key never does something unexpected:
         // Up / Down change the channel even while the controls are on screen; with the controls hidden
         // OK shows them (it never pauses live TV), Left opens the channel list and Right the player menu.

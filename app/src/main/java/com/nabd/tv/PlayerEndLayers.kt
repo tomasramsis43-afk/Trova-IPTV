@@ -6,14 +6,7 @@ import androidx.compose.foundation.background
 import android.os.SystemClock
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.delay
-import coil.compose.AsyncImage
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
@@ -47,7 +41,6 @@ internal fun BoxScope.PlayerEndLayers(
     ui.nextEp?.let { ep ->
         NextEpisodeCard(
             ep = ep,
-            fallbackImage = chRef.value.logo,
             counting = store.autoNext && !ui.sleepEnd,
             nextFocus = nextFocus,
             onPlay = { ui.nextEp = null; vm.playNext() },
@@ -58,7 +51,7 @@ internal fun BoxScope.PlayerEndLayers(
 
     if (ui.ended && !vm.inPip) {
         Column(
-            Modifier.align(Alignment.Center).background(Color(0xEE101522), RoundedCornerShape(18.dp))
+            Modifier.align(Alignment.Center).background(OverlayPanel, RoundedCornerShape(18.dp))
                 .border(1.dp, OverlayLine, RoundedCornerShape(18.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -111,12 +104,11 @@ internal fun BoxScope.PlayerEndLayers(
 
 private const val NEXT_EP_MS = 5_000L      // keep in step with the auto-next delay in PlayerEffects
 
-/** The next episode's picture with the seconds left in a shrinking ring, and the choices under it. */
+/** Small card at the middle of the right side: what comes next, the seconds left as a line, and the two choices. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun NextEpisodeCard(
     ep: Episode,
-    fallbackImage: String?,
     counting: Boolean,
     nextFocus: FocusRequester,
     onPlay: () -> Unit,
@@ -133,34 +125,23 @@ private fun NextEpisodeCard(
         }
     }
     Column(
-        modifier.padding(24.dp).width(260.dp)
-            .background(Color(0xEE101522), RoundedCornerShape(18.dp))
-            .border(1.dp, OverlayLine, RoundedCornerShape(18.dp)).padding(11.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier.padding(30.dp).width(210.dp).background(OverlayPanel, RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            AsyncImage(
-                model = ep.image?.takeIf { it.isNotBlank() } ?: fallbackImage, contentDescription = null,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
-            )
-            if (counting) Box(
-                Modifier.size(56.dp).background(Color(0x99000000), CircleShape).drawBehind {
-                    val w = 4.dp.toPx()
-                    drawArc(
-                        color = Color.White, startAngle = -90f, sweepAngle = 360f * left / NEXT_EP_MS, useCenter = false,
-                        topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
-                        style = Stroke(w, cap = StrokeCap.Round)
-                    )
-                },
-                contentAlignment = Alignment.Center
-            ) { Text("${(left + 999) / 1000}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        Text(
+            if (counting) S(R.string.player_next_in, ((left + 999) / 1000).toInt()) else S(R.string.a_938cb270),
+            color = OverlayText, fontSize = 13.sp, maxLines = 1
+        )
+        Text(
+            ep.title.takeIf { it.isNotBlank() }?.let { "${ep.num}. $it" } ?: S(R.string.ep_number, ep.num),
+            color = Color.White, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
+        if (counting) Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color(0x33EAF7FF))) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(1f - left.toFloat() / NEXT_EP_MS).background(Accent))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(S(R.string.x_next_ep, ep.num), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MBtn(S(R.string.a_501e36f0), modifier = Modifier.focusRequester(nextFocus)) { onPlay() }
-            MBtn(S(R.string.a_e776b020), filled = false) { onCancel() }
+            PlayerPill(S(R.string.play), Modifier.weight(1f), filled = true, focusRequester = nextFocus, onClick = onPlay)
+            PlayerPill(S(R.string.a_e776b020), Modifier.weight(1f), filled = true, onClick = onCancel)
         }
     }
 }

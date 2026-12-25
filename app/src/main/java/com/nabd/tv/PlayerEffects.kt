@@ -39,7 +39,7 @@ internal fun PlayerCore.InitialEffects() {
         if (!popupWasOpen) return@LaunchedEffect
         popupWasOpen = false
         if (ui.overlay && ui.sheet == null && !ui.panel && !ui.locked && dev.tv) {
-            runCatching { if ((vod || live) && ui.duration > 0) timelineFocus.focusWhenReady() else playFocus.focusWhenReady() }
+            runCatching { if (!live && ui.duration > 0) timelineFocus.focusWhenReady() else playFocus.focusWhenReady() }
         }
     }
 
@@ -553,7 +553,7 @@ internal fun PlayerCore.SessionEffects() {
         ) {
             delay(if (dev.tv) 7_000L else if (vod) 5_000L else 3_500L)
             if (ui.overlay && ui.sheet == null && !ui.panel && !ui.locked && ui.error == null &&
-                ui.resumeAt <= 0L && !ui.showJump && ui.nextEp == null && !(vod && !player.playWhenReady)
+                ui.resumeAt <= 0L && !ui.showJump && ui.nextEp == null && !(!live && !player.playWhenReady)
             ) ui.overlay = false
         }
     }
@@ -563,7 +563,7 @@ internal fun PlayerCore.SessionEffects() {
             delay(60)
             // Movies / episodes: land on the timeline so Left/Right scrub immediately.
             // Live: land on Play / Pause; Up / Down stay for changing the channel, the rewind / live buttons sit beside it.
-            runCatching { if (vod && ui.duration > 0) timelineFocus.requestFocus() else playFocus.requestFocus() }
+            runCatching { if (!live && ui.duration > 0) timelineFocus.requestFocus() else playFocus.requestFocus() }
         } else if (!ui.overlay && ui.sheet == null && !ui.panel && ui.nextEp == null && !ui.ended && ui.resumeAt <= 0L && ui.error == null) {
             // Controls hid while a button had focus: hand the keys back to the player.
             runCatching { rootFocus.requestFocus() }
@@ -618,7 +618,7 @@ internal fun PlayerCore.SessionEffects() {
             ui.showJump -> ui.showJump = false
             ui.panel -> { ui.panel = false; runCatching { rootFocus.requestFocus() } }
             ui.locked -> { ui.lockHint = true; hud(S(R.string.a_8d3dacb8)) }
-            (vod || live) && ui.overlay && dev.tv -> { ui.overlay = false; runCatching { rootFocus.requestFocus() } }
+            ui.overlay && dev.tv && ui.error == null && !ui.ended -> { ui.overlay = false; runCatching { rootFocus.requestFocus() } }
             ui.error != null || ui.ended -> vm.stop()
             else -> {
                 val now = android.os.SystemClock.elapsedRealtime()
