@@ -8,7 +8,7 @@ object FocusRules {
     const val KEY_WINDOW_MS = 400L
 
     /**
-     * The side menu opens only when the viewer moved onto it: the last key was the arrow pointing at the menu, just now.
+     * The viewer is on the side menu only when they moved onto it: the last key was the arrow pointing at the menu, just now.
      * When a card disappears or a dialog closes, Android hands the focus to whatever it finds first, often the menu;
      * that is not the viewer asking for it.
      */
@@ -17,7 +17,7 @@ object FocusRules {
         return lastKey == toMenu && ageMs in 0..KEY_WINDOW_MS
     }
 
-    /** Whether the side menu is open after [key] was pressed on it. Back keeps the state: its own handler closes an open menu. */
+    /** Whether the viewer is still using the side menu after [key] was pressed on it. Back keeps the state: its own handler leaves the menu. */
     fun menuOpenAfterKey(key: Int, open: Boolean, rtl: Boolean): Boolean = when (key) {
         if (rtl) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT -> false
         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> open

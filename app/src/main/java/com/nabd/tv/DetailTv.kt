@@ -2,8 +2,11 @@ package com.nabd.tv
 
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,17 +30,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import kotlinx.coroutines.Dispatchers
@@ -44,9 +57,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Movie / series page on TV. Everything needed to start watching is on the first screen: name, facts, story, one main
- * button (already focused) and, for a series, the seasons and episodes right under it. Cast and related titles follow below.
- * Channel +/- on the remote steps to the next / previous title.
+ * Movie / series page on TV. It opens on the bare picture with only the name on it: left / right step to the previous / next
+ * title, OK plays. Down brings in the page (name, facts, buttons with Play focused, story, episodes, cast, related titles);
+ * Up from the buttons goes back to the picture. Channel +/- steps to the next / previous title from anywhere.
  */
 @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Compose lint does not recognize the explicitly qualified receiver.
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -58,6 +71,10 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
     val edge = edgePad(d)
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val heroFocus = remember { FocusRequester() }
+    // Coming back from an episode opens the page itself, where the episode row takes the focus a moment later.
+    var hero by remember { mutableStateOf(!(isSeries && vm.epFocusUrl != null)) }
+    val page = animateFloatAsState(if (hero) 0f else 1f, tween(260), label = "detailPage")   // read only while drawing
     val playFocus = remember { FocusRequester() }
     val storyFocus = remember { FocusRequester() }
     val fullFocus = remember { FocusRequester() }
@@ -73,7 +90,8 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
     LaunchedEffect(c.url) {
         scroll.scrollTo(0)
         withFrameNanos { }
-        runCatching { playFocus.requestFocus() }   // coming back from an episode, the episode row takes the focus a moment later
+        val target = if (isSeries && vm.epFocusUrl != null) playFocus else heroFocus
+        runCatching { target.requestFocus() }
         vm.neighbors().filterNotNull().forEach { n -> launch { runCatching { ArtStore.resolve(vm, n); Logos.get(n.name, kindOf(n), null) } } }
     }
 
@@ -85,31 +103,50 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
             true
         }
     ) {
-        TvBackdrop(vm, c)
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 48.dp, bottom = 32.dp)) {
+        TvBackdrop(vm, c, wash = { page.value })
+        HeroTitle(
+            c, shown = { 1f - page.value }, onStep = { vm.stepDetail(it) }, onDown = { runCatching { playFocus.requestFocus() } }, onPlay = mainAction(vm, c, isSeries).second,
+            // Above the page only while it is the active one, so an air mouse reaches whatever is visible.
+            modifier = Modifier.zIndex(if (hero) 1f else 0f).focusRequester(heroFocus).onFocusChanged { if (it.isFocused) hero = true }
+        )
+        Column(
+            Modifier.fillMaxSize().graphicsLayer { alpha = page.value; translationY = (1f - page.value) * 72.dp.toPx() }
+                .onFocusChanged { if (it.hasFocus) hero = false }
+                .verticalScroll(scroll).padding(top = 48.dp, bottom = 32.dp)
+        ) {
             // The text side and the buttons always show together: focus coming back up here returns the page to its top.
             Column(
                 Modifier.padding(start = edge.start, end = edge.end)
                     .onFocusChanged { if (it.hasFocus && scroll.value > 0) scope.launch { scroll.animateScrollTo(0) } }
             ) {
-                TvTitleBlock(vm, c, info, plotLines = 3) { plot ->
-                    // OK on the story opens the full details. The fill reaches past the text, so the text itself stays aligned.
-                    var on by remember { mutableStateOf(false) }
-                    Box(
-                        Modifier.offset(x = (-10).dp).focusRequester(storyFocus).onFocusChanged { on = it.isFocused }
-                            .clip(RoundedCornerShape(10.dp)).background(if (on) Ink.copy(alpha = 0.16f) else Color.Transparent)
-                            .clickable { showFull = true }.padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) { TvStory(plot, 3) }
-                }
+                TvTitleBlock(vm, c, info?.copy(plot = ""), plotLines = 3)   // the story has its own place, under the buttons
                 if (isSeries) vm.nextAir?.let { Spacer(Modifier.height(8.dp)); NextAirChips(it) }
                 Spacer(Modifier.height(12.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(
+                    Modifier.onPreviewKeyEvent { e ->
+                        if (e.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_DPAD_UP) return@onPreviewKeyEvent false
+                        if (e.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) runCatching { heroFocus.requestFocus() }
+                        true
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     TvPlayButton(vm, c, isSeries, Modifier.focusRequester(playFocus))
                     PageBtn(tr(if (c.url in vm.favs) R.string.detail_fav_on else R.string.detail_fav_off)) { vm.toggleFav(c) }
                     PageBtn("", icon = Ic.ThumbUp, selected = c.url in vm.liked, description = tr(R.string.pc_like)) { vm.rate(c, true) }
                     PageBtn("", icon = Ic.ThumbDown, selected = c.url in vm.disliked, description = tr(R.string.pc_dislike)) { vm.rate(c, false) }
                     TvTrailerButton(vm, c, info?.trailer.orEmpty())
                     if (!isSeries && DownloadRules.isDownloadable(c.url)) DownloadButton(vm, c.name, c.url, info?.poster ?: c.logo, Accent)
+                }
+                val plot = info?.plot?.trim().orEmpty()
+                if (plot.isNotEmpty()) {
+                    // OK on the story opens the full details. The fill reaches past the text, so the text itself stays aligned.
+                    var on by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier.widthIn(max = 620.dp).offset(x = (-10).dp).focusRequester(storyFocus).onFocusChanged { on = it.isFocused }
+                            .clip(RoundedCornerShape(10.dp)).background(if (on) Ink.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable { showFull = true }.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) { TvStory(plot, 3) }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -135,13 +172,55 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
     }
 }
 
-/** The main button. A movie plays or resumes; a series goes on from its current episode, or starts the first one not watched yet. */
+/** The picture as the page opens: only the name on it. It holds the focus itself, so every key of the remote is handled here. */
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvPlayButton(vm: AppViewModel, c: Channel, isSeries: Boolean, modifier: Modifier) {
+private fun HeroTitle(c: Channel, shown: () -> Float, onStep: (Int) -> Unit, onDown: () -> Unit, onPlay: () -> Unit, modifier: Modifier) {
+    // OK counts only when it was pressed here: the press that opened the page must not also start playback.
+    val okDown = remember { BooleanArray(1) }
+    Box(
+        modifier.fillMaxSize()
+            .onPreviewKeyEvent { e ->
+                val down = e.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                when (e.nativeKeyEvent.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { if (down) onStep(-1); true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) onStep(1); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) onDown(); true }
+                    KeyEvent.KEYCODE_DPAD_UP -> true
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        if (down) { if (e.nativeKeyEvent.repeatCount == 0) okDown[0] = true }
+                        else if (okDown[0]) { okDown[0] = false; onPlay() }
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onPlay)
+            .graphicsLayer { alpha = shown() }
+            .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Scrim.copy(alpha = 0.6f))),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Box(Modifier.padding(bottom = 96.dp), contentAlignment = Alignment.Center) {
+            TitleLogo(c.name, kindOf(c), null, height = 88.dp, alignment = Alignment.Center) {
+                Text(
+                    c.name, modifier = Modifier.widthIn(max = 560.dp), textAlign = TextAlign.Center, color = Color.White,
+                    style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 3f), 14f)),
+                    fontSize = 36.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Label and action of the main button (OK on the picture does the same). A movie plays or resumes; a series goes on from its
+ * current episode, or starts the first one not watched yet.
+ */
+@Composable
+private fun mainAction(vm: AppViewModel, c: Channel, isSeries: Boolean): Pair<String, () -> Unit> {
     if (!isSeries) {
         val h = vm.historyByUrl[c.url]
-        PageBtn(tr(if (h != null && !h.finished && h.position > 10_000) R.string.act_resume else R.string.play), primary = true, icon = Ic.Play, modifier = modifier) { vm.play(c) }
-        return
+        return tr(if (h != null && !h.finished && h.position > 10_000) R.string.act_resume else R.string.play) to { vm.play(c) }
     }
     val eps = vm.episodes
     val ci = vm.continueItems.firstOrNull { it.seriesUrl == c.url }?.takeIf { ci ->
@@ -154,13 +233,19 @@ private fun TvPlayButton(vm: AppViewModel, c: Channel, isSeries: Boolean, modifi
         ep != null -> tr(R.string.act_play_ep, tr(R.string.ep_label, ep.season, ep.num))
         else -> tr(R.string.play)
     }
-    PageBtn(label, primary = true, icon = Ic.Play, modifier = modifier) {
+    return label to {
         when {
             ep != null -> { vm.epFocusUrl = ep.url; vm.selectSeason(ep.season); vm.playEpisode(c, ep) }
             ci != null -> vm.playContinue(ci)
             else -> vm.playSeriesNow(c)
         }
     }
+}
+
+@Composable
+private fun TvPlayButton(vm: AppViewModel, c: Channel, isSeries: Boolean, modifier: Modifier) {
+    val (label, act) = mainAction(vm, c, isSeries)
+    PageBtn(label, primary = true, icon = Ic.Play, modifier = modifier) { act() }
 }
 
 @Composable
