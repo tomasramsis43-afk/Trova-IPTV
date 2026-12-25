@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val store = Store(applicationContext)
-        if (!store.autoRefresh) return Result.success()
+        // On screen, the app refreshes its own lists (and waits for playback to end).
+        if (store.refreshHours <= 0 || AppState.foreground) return Result.success()
         val repo = Repo(applicationContext, store)
         if (repo.playlistUrl.isBlank()) return Result.success()
         return try {
@@ -33,11 +34,12 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     }
 
     companion object {
-        fun schedule(ctx: Context) {
-            val req = PeriodicWorkRequestBuilder<RefreshWorker>(12, TimeUnit.HOURS)
+        fun schedule(ctx: Context, hours: Int) {
+            if (hours <= 0) { WorkManager.getInstance(ctx).cancelUniqueWork("nabd_refresh"); return }
+            val req = PeriodicWorkRequestBuilder<RefreshWorker>(hours.toLong(), TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
                 .build()
-            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("nabd_refresh", ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("nabd_refresh", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
     }
 }

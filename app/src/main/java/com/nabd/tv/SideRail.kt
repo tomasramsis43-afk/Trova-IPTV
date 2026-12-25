@@ -59,8 +59,8 @@ private fun tabIcon(t: Tab): Ic = when (t) {
 
 /**
  * Optional TV navigation on the start edge instead of the tab bar on top: glass capsules of icons, search above, the sections in
- * the middle, settings below. Recordings and downloads share one entry (see [LibraryTab]). It never opens or covers the page. The remote gets onto it only with the arrow; focus that lands here by itself, after a card was removed or a dialog
- * closed, is sent back to the page ([enterPage] is the fallback for pages without cards). The arrow towards the page, Back and
+ * the middle, refresh and settings below. Recordings and downloads share one entry (see [LibraryTab]). It never opens or covers
+ * the page. The remote gets onto it only with the arrow; focus that lands here by itself, after a card was removed or a dialog closed, is sent back to the page ([enterPage] is the fallback for pages without cards). The arrow towards the page, Back and
  * choosing an entry leave it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -88,8 +88,8 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
     val leave = { askedFor = false }            // the effect above then moves the remote to the page
     // Full-size buttons; only when every entry is on and the screen is short do they shrink, just enough to fit.
     val profiles = vm.profileList.size > 1
-    val entries = tabs.size + if (profiles) 4 else 3
-    val spare = 2 * RAIL_PAD_V + 6 * CAPSULE_PAD + RAIL_GAP * (tabs.size + 1) + 16
+    val entries = tabs.size + if (profiles) 5 else 4
+    val spare = 2 * RAIL_PAD_V + 6 * CAPSULE_PAD + RAIL_GAP * (tabs.size + 2) + 16
     val item = ((LocalDevice.current.heightDp - spare) / entries.toFloat()).coerceIn(30f, 40f).dp
     Box(modifier) {
         Column(
@@ -120,6 +120,7 @@ internal fun SideRail(vm: AppViewModel, onSearch: () -> Unit, overArt: Boolean, 
                 RailItem(Ic.Library, tr(R.string.rail_library), selected = inLibrary, size = item, requester = libraryReq) { leave(); vm.selectTab(libraryTab) }
             }
             Capsule {
+                RailItem(Ic.Refresh, tr(R.string.nav_reload), selected = false, size = item) { leave(); if (!vm.loading) vm.refreshAccount() }
                 if (profiles) RailItem(Ic.User, tr(R.string.rail_profiles), selected = false, size = item) { vm.openProfiles() }
                 RailItem(Ic.Settings, tr(R.string.rail_settings), selected = false, size = item) { vm.openSettings() }
             }

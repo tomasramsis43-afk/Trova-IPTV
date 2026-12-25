@@ -340,7 +340,6 @@
     <string name="a_d2effde4">التصنيفات المخفية</string>
     <string name="a_fa8509bf">إظهار كل التصنيفات المخفية</string>
     <string name="a_21100b97">إظهار كل القنوات المخفية</string>
-    <string name="a_69934be2">تحديث تلقائي في الخلفية</string>
     <string name="a_ee5a6d49">إشعار عند نزول حلقات جديدة للمسلسلات المفضلة</string>
     <string name="a_6d0ff9f6">التطبيق</string>
     <string name="a_0562016b">تحديث تلقائي عند صدور إصدار جديد</string>
@@ -707,4 +706,8 @@
     <string name="setup_phone_body">صوّر الكود بكاميرا الموبايل واكتب بياناتك من هناك.</string>
     <string name="setup_same_wifi">لازم الموبايل والتليفزيون يكونوا على نفس الواي فاي.</string>
     <string name="setup_no_network">وصّل التليفزيون بالواي فاي عشان الكود يظهر.</string>
+    <string name="refresh_every">تحديث السيرفر تلقائيًا</string>
+    <string name="refresh_hours_few">كل %1$d ساعات</string>
+    <string name="refresh_hours_many">كل %1$d ساعة</string>
+    <string name="refresh_off">متوقف</string>
 </resources>

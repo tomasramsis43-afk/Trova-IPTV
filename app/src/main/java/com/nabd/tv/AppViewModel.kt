@@ -430,7 +430,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         CloudData.onChanged = { key -> viewModelScope.launch { if (store.syncKey() == key) refreshSyncedState() } }
         syncDataLater()
         syncTheme()
-        RefreshWorker.schedule(app)
+        RefreshWorker.schedule(app, store.refreshHours)
         NewEpisodesWorker.schedule(app)
         if (repo.playlistUrl.isNotBlank()) { load(false); refreshRecs() }
         checkUpdate(false)
@@ -440,7 +440,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshUpcoming()
         viewModelScope.launch { androidx.compose.runtime.snapshotFlow { movies }.collect { l -> movieTitleIdx = withContext(Dispatchers.Default) { TmdbCharts.indexOf(l) } } }
         viewModelScope.launch { androidx.compose.runtime.snapshotFlow { series }.collect { l -> seriesTitleIdx = withContext(Dispatchers.Default) { TmdbCharts.indexOf(l) } } }
-        refreshInBackgroundIfStale()
+        keepListsFresh()
         viewModelScope.launch { while (true) { kotlinx.coroutines.delay(20 * 60_000L); checkUpdate(false); checkWaitingSeries() } }
         viewModelScope.launch { kotlinx.coroutines.delay(8_000L); checkWaitingSeries() }
     }

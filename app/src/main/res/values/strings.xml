@@ -340,7 +340,6 @@
     <string name="a_d2effde4">Hidden categories</string>
     <string name="a_fa8509bf">Show all hidden categories</string>
     <string name="a_21100b97">Show all hidden channels</string>
-    <string name="a_69934be2">Automatic background updates</string>
     <string name="a_ee5a6d49">Notify when new episodes of favorite series arrive</string>
     <string name="a_6d0ff9f6">App</string>
     <string name="a_0562016b">Update automatically when a new version is released</string>
@@ -707,4 +706,8 @@
     <string name="setup_phone_body">Scan the code with your phone camera and type your details there.</string>
     <string name="setup_same_wifi">The phone and the TV must be on the same Wi-Fi.</string>
     <string name="setup_no_network">Connect the TV to your Wi-Fi to show the code.</string>
+    <string name="refresh_every">Refresh the server automatically</string>
+    <string name="refresh_hours_few">Every %1$d hours</string>
+    <string name="refresh_hours_many">Every %1$d hours</string>
+    <string name="refresh_off">Off</string>
 </resources>

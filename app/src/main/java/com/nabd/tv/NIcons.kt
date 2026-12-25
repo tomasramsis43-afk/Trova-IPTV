@@ -22,7 +22,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class Ic {
-    Home, Live, Movies, Series, Guide, Rec, Settings, User, Search, Star, Play, Dice, Close, Download,
+    Home, Live, Movies, Series, Guide, Rec, Settings, User, Search, Refresh, Star, Play, Dice, Close, Download,
     Palette, Subtitles, Profiles, Storage, Info, Mic,
     // Player and title actions (replace emoji glyphs, which some TV boxes cannot draw)
     Pause, Back, Pip, Unlock, Prev, Next, Rewind, Forward, Mute, Loop, ThumbUp, ThumbDown,
@@ -68,6 +68,7 @@ fun NIcon(ic: Ic, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) 
                 dot(15f, 7f, 2.4f); dot(8f, 12f, 2.4f); dot(16f, 17f, 2.4f)
             }
             Ic.User -> { ring(12f, 8f, 3.6f); drawArc(tint, 180f, 180f, false, o(5f, 13.5f), Size(14f * s, 14f * s), style = st) }
+            Ic.Refresh -> { drawArc(tint, -50f, 290f, false, o(4f, 4f), Size(16f * s, 16f * s), style = st); poly(16f, 2.5f, 19.5f, 5.5f, 16f, 8.5f) }
             Ic.Search -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 21f, 21f) }
             Ic.Star -> {
                 val pts = FloatArray(20)

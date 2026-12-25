@@ -430,6 +430,15 @@ private fun langLabel(code: String): String = when (code) {
 
 /* ───────────────────────── page content ───────────────────────── */
 
+/** Choices for the automatic refresh of the lists, in hours; 0 = off. */
+private val REFRESH_HOURS = listOf(3, 5, 8, 12, 24, 0)
+
+private fun refreshLabel(h: Int): String = when {
+    h <= 0 -> S(R.string.refresh_off)
+    h <= 10 -> S(R.string.refresh_hours_few, h)     // Arabic: "ساعات" up to ten, "ساعة" above
+    else -> S(R.string.refresh_hours_many, h)
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun AppearancePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
@@ -579,6 +588,11 @@ private fun AccountPage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
     Group(S(R.string.a_19471ecc)) {
         Row2(S(R.string.a_7e8da771), runCatching { java.net.URI(vm.savedUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "—")
         Row2(S(R.string.nav_reload)) { vm.refreshAccount() }
+        Row2(S(R.string.refresh_every), refreshLabel(s.refreshHours)) {
+            vm.menu = MenuRequest(S(R.string.refresh_every), REFRESH_HOURS.map { h ->
+                refreshLabel(h) to { upd { s.refreshHours = h }; RefreshWorker.schedule(gctx.applicationContext, h) }
+            })
+        }
         Row2(S(R.string.a_b20500e6)) { vm.openSetup() }
         Row2(if (vm.diagBusy) S(R.string.a_bf15efb7) else S(R.string.a_61809fbd)) { if (!vm.diagBusy) vm.runDiag() }
         vm.diag?.let { Note(it) }
@@ -691,7 +705,6 @@ private fun NotificationPage(s: Store, upd: (() -> Unit) -> Unit) {
     if (LocalSettingsRev.current < 0) return   // re-read the Store after every edit (see LocalSettingsRev)
     val ctx = LocalContext.current
     Group(S(R.string.a_1711387d)) {
-        Toggle(S(R.string.a_69934be2), s.autoRefresh) { upd { s.autoRefresh = it } }
         Toggle(S(R.string.a_ee5a6d49), s.notifyNewEpisodes) { upd { s.notifyNewEpisodes = it } }
     }
     Group(S(R.string.a_6d0ff9f6)) {

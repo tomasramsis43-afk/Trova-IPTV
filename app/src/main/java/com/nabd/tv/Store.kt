@@ -135,14 +135,14 @@ class Store(private val ctx: Context) {
     var hidePosterTitles: Boolean
         get() = g.getBoolean("hidePosterTitles", false)
         set(v) = g.edit().putBoolean("hidePosterTitles", v).apply()
-    /** The home poster changes by itself while nobody touches the screen. */
     var sideNav: Boolean
         get() = g.getBoolean("sideNav", false)
         set(v) = g.edit().putBoolean("sideNav", v).apply()
 
-    var autoRefresh: Boolean
-        get() = g.getBoolean("autoRefresh", true)
-        set(v) = g.edit().putBoolean("autoRefresh", v).apply()
+    /** Re-read everything from the provider every so many hours; 0 = only by hand. ("autoRefresh" is the on/off switch it replaced.) */
+    var refreshHours: Int
+        get() = g.getInt("refreshHours", if (g.getBoolean("autoRefresh", true)) 5 else 0)
+        set(v) = g.edit().putInt("refreshHours", v).apply()
     /** Notify when a favourite series gets new episodes (checked by the background refresh). */
     var notifyNewEpisodes: Boolean
         get() = g.getBoolean("notifyEps", true)
