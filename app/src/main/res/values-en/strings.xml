@@ -608,6 +608,12 @@
     <string name="idle_hint">OK to open</string>
     <string name="nav_sound">Click sound when moving</string>
     <string name="still_watching">Still watching?</string>
+    <string name="speed_label">Speed on this device</string>
+    <string name="speed_smooth">%1$d%% smooth</string>
+    <string name="speed_line">%1$d%% smooth, longest wait %2$d ms</string>
+    <string name="speed_none">Browse the app for a minute, then come back here</string>
+    <string name="speed_reset">Start measuring again</string>
+    <string name="speed_title_page">Movie / series page</string>
     <string name="side_nav_label">Side menu on TV</string>
     <string name="gauth_title">Google account</string>
     <string name="gauth_sign_in">Sign in with Google</string>

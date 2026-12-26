@@ -230,6 +230,35 @@ fun Focusable(
     )
 }
 
+/** Colours of what stands in a [LightRow]: main text, secondary text, marks (progress, "now") and what went wrong. */
+class RowInk(val text: Color, val sub: Color, val mark: Color, val alert: Color)
+
+/**
+ * Row of a list or menu: on TV quiet at rest and solid light under the remote, like the live channels, the settings and the
+ * side menu; on touch screens a flat tile.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun LightRow(
+    onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, onLongClick: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null, content: @Composable RowScope.(RowInk) -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val tv = LocalDevice.current.tv
+    val fill = if (focused) Ink else if (selected) Accent.copy(alpha = 0.14f) else if (tv) Color.Transparent else GlassFill
+    Row(
+        modifier.fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(Radius.small)).background(fill)
+            .remoteLongPress(onLongClick)
+            .semantics { this.selected = selected }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) { content(if (focused) RowInk(Bg, Bg.copy(alpha = 0.72f), Bg, if (Ui.dark) Color(0xFFC62828) else Color(0xFFFF7B7B)) else RowInk(Ink, TextSecondary, Accent, Danger)) }
+}
+
 @Composable
 fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Focusable(selected = selected, onClick = onClick, zoom = 1.06f) {

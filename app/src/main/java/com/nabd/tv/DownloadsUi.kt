@@ -78,13 +78,13 @@ fun DownloadsTab(vm: AppViewModel) {
     val list = all.filter { it.status != DlStatus.Cancelled }.sortedByDescending { it.added }
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     Column {
-        Text(S(R.string.dl_title, list.size), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(S(R.string.dl_title, list.size), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink)
         if (list.isEmpty()) Text(S(R.string.dl_empty), color = TextSecondary, modifier = Modifier.padding(top = 12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             items(list, key = { it.id }) { d ->
                 val first = d.id == list.first().id
                 if (first) EntryPoint(vm, "downloads", fr)
-                Focusable(
+                LightRow(
                     focusRequester = if (first) fr else null,
                     onClick = {
                         val menu = ArrayList<Pair<String, () -> Unit>>()
@@ -93,12 +93,11 @@ fun DownloadsTab(vm: AppViewModel) {
                         if (d.status == DlStatus.Failed) menu += S(R.string.dl_retry) to { Downloads.retry(ctx, d) }
                         menu += S(R.string.dl_delete) to { Downloads.delete(ctx, d.id) }
                         vm.menu = MenuRequest(d.title, menu)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(12.dp)) {
+                    }
+                ) { ink ->
+                    Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(d.title, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(d.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             val label = when (d.status) {
                                 DlStatus.Queued -> S(R.string.dl_queued)
                                 DlStatus.Downloading -> buildString {
@@ -109,11 +108,11 @@ fun DownloadsTab(vm: AppViewModel) {
                                 DlStatus.Done -> DownloadRules.sizeText(d.bytes)
                                 else -> S(R.string.dl_retry)
                             }
-                            Text(label, color = if (d.status == DlStatus.Failed) Danger else Accent, fontSize = 13.sp)
+                            Text(label, color = if (d.status == DlStatus.Failed) ink.alert else ink.mark, fontSize = 13.sp)
                         }
                         if (d.status == DlStatus.Downloading && d.total > 0) {
-                            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(3.dp).background(TextSecondary.copy(alpha = 0.25f))) {
-                                Box(Modifier.fillMaxWidth(d.bytes.toFloat() / d.total).fillMaxHeight().background(Accent))
+                            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(3.dp).background(ink.sub.copy(alpha = 0.25f))) {
+                                Box(Modifier.fillMaxWidth(d.bytes.toFloat() / d.total).fillMaxHeight().background(ink.mark))
                             }
                         }
                     }

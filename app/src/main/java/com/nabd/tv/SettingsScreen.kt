@@ -749,6 +749,12 @@ private fun StoragePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit) {
     }
 }
 
+private fun speedPage(name: String): String = when (name) {
+    Screen.Detail.name -> S(R.string.speed_title_page)
+    Screen.Settings.name -> S(R.string.a_90b6c869)
+    else -> Tab.entries.firstOrNull { it.name == name }?.let { S(it.labelRes) } ?: name
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun AboutPage(vm: AppViewModel, upd: (() -> Unit) -> Unit) {
@@ -761,6 +767,13 @@ private fun AboutPage(vm: AppViewModel, upd: (() -> Unit) -> Unit) {
         }
     }
     Group(S(R.string.a_2c4cac88)) {
+        val report = FrameMeter.report()
+        Row2(S(R.string.speed_label), report.firstOrNull()?.let { S(R.string.speed_smooth, it.smooth) }.orEmpty()) {
+            if (report.isEmpty()) vm.say(S(R.string.speed_none))
+            else vm.menu = MenuRequest(S(R.string.speed_label), report.map { p ->
+                "${speedPage(p.name)}: " + S(R.string.speed_line, p.smooth, p.worstMs) to {}
+            } + (S(R.string.speed_reset) to { FrameMeter.clear(); upd {} }))
+        }
         Toggle(S(R.string.usage_count_label), vm.store.usageCount) { upd { vm.store.usageCount = it } }
         Row2(S(R.string.a_6c0e7c55)) {
             val t = CrashLog.read(ctx)
