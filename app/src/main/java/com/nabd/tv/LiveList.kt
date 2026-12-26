@@ -95,7 +95,7 @@ fun LiveRow(vm: AppViewModel, ch: Channel, onFocused: (Channel) -> Unit, modifie
 }
 
 @Composable
-private fun ChannelLogo(ch: Channel, modifier: Modifier) {
+internal fun ChannelLogo(ch: Channel, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(8.dp)).background(SurfHigh).padding(3.dp), contentAlignment = Alignment.Center) {
         val chain = rememberImageChain(remember(ch.logo) { listOfNotNull(ch.logo).filter { it.isNotBlank() } })
         val req = chain.request()

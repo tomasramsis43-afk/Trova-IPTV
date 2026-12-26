@@ -69,10 +69,10 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
                 }
             }
             val actions: @Composable (Modifier) -> Unit = { m ->
-                Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     @Composable fun row(label: String, mod: Modifier = Modifier, act: () -> Unit) =
-                        Focusable(onClick = { close(); act() }, modifier = mod.fillMaxWidth()) {
-                            Text(label, fontSize = 16.sp, color = Ink, maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
+                        LightRow(onClick = { close(); act() }, modifier = mod) { ink ->
+                            Text(label, fontSize = 16.sp, lineHeight = 24.sp, color = ink.text, maxLines = 1)
                         }
                     row(tr(R.string.watch), Modifier.focusRequester(first)) { vm.open(c) }
                     if (kind == Kind.Movie) row(tr(R.string.details)) { vm.openDetail(c) }
@@ -87,10 +87,10 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
                         Spacer(Modifier.height(6.dp))
                         Text(tr(R.string.alt_sources).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextMuted)
                         alts.forEach { a ->
-                            Focusable(onClick = { close(); if (kind == Kind.Movie) vm.play(a) else vm.open(a) }, modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                                    Text(a.name, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (a.group.isNotBlank()) Text(a.group, fontSize = 12.sp, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Focusable(onClick = { close(); if (kind == Kind.Movie) vm.play(a) else vm.open(a) }) { ink ->
+                                Column {
+                                    Text(a.name, fontSize = 15.sp, color = ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (a.group.isNotBlank()) Text(a.group, fontSize = 12.sp, color = ink.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

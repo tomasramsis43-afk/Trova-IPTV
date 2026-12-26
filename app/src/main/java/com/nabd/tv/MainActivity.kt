@@ -88,9 +88,19 @@ class MainActivity : ComponentActivity() {
         Recorder.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= 33) runCatching { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
         setContent { AppTheme { App(vm) } }
+        stopMeter = FrameMeter.watch(this) {
+            when (vm.screen) {
+                Screen.Main -> vm.tab.name
+                Screen.Detail, Screen.Settings -> vm.screen.name
+                else -> null
+            }.takeIf { vm.splashDone && !vm.idle }
+        }
         if (savedInstanceState == null) WatchNext.urlFrom(intent)?.let { vm.resumeFromWatchNext(it) }
         else vm.restoreAfterKill(savedInstanceState.getString("rs_tab"), savedInstanceState.getStringArray("rs_detail"))
     }
+
+    private var stopMeter: () -> Unit = {}
+    override fun onDestroy() { stopMeter(); super.onDestroy() }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

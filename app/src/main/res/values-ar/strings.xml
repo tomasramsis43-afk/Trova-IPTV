@@ -608,6 +608,12 @@
     <string name="idle_hint">اضغط OK للفتح</string>
     <string name="nav_sound">صوت خفيف عند التنقل</string>
     <string name="still_watching">لسه بتتفرج؟</string>
+    <string name="speed_label">سرعة البرنامج على جهازك</string>
+    <string name="speed_smooth">نعومة %1$d%%</string>
+    <string name="speed_line">نعومة %1$d%%، وأطول تأخير %2$d مللي ثانية</string>
+    <string name="speed_none">اتنقل في البرنامج دقيقة وارجع هنا</string>
+    <string name="speed_reset">ابدأ القياس من جديد</string>
+    <string name="speed_title_page">صفحة الفيلم / المسلسل</string>
     <string name="side_nav_label">قائمة جانبية على التلفزيون</string>
     <string name="gauth_title">الحساب في جوجل</string>
     <string name="gauth_sign_in">تسجيل الدخول بجوجل</string>
