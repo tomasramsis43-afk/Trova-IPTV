@@ -129,6 +129,7 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
         }
     ) {
         TvBackdrop(vm, c, wash = { page.value })
+        FilmPreview(vm, c, onPicture = hero && !showFull)
         if (isSeries) SoftBackdrop(ArtStore.get(c).pick(true)) { soft.value * page.value }
         HeroTitle(
             c, shown = { (1f - page.value) * intro.value }, onStep = { vm.stepDetail(it) }, onDown = { runCatching { playFocus.requestFocus() } }, onPlay = mainAction(vm, c, isSeries).second,

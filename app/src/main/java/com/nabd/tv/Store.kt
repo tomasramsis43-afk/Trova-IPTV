@@ -153,6 +153,10 @@ class Store(private val ctx: Context) {
     var artLight: Boolean
         get() = g.getBoolean("artLight", true)
         set(v) = g.edit().putBoolean("artLight", v).apply()
+    /** Off unless asked for: it opens a second stream, which a one-device subscription may refuse. */
+    var filmPreview: Boolean
+        get() = g.getBoolean("filmPreview", false)
+        set(v) = g.edit().putBoolean("filmPreview", v).apply()
     var navSound: Boolean
         get() = g.getBoolean("navSound", true)
         set(v) = g.edit().putBoolean("navSound", v).apply()
