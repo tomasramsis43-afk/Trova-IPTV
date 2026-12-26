@@ -5,14 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewRulesTest {
-    private fun ok(on: Boolean = true, film: Boolean = true, locked: Boolean = false, onPicture: Boolean = true, busy: Boolean = false) =
-        PreviewRules.allowed(on, film, locked, onPicture, busy)
+    private fun ok(browsing: Boolean = true, covered: Boolean = false, locked: Boolean = false, busy: Boolean = false) =
+        PreviewRules.allowed(browsing, covered, locked, busy)
 
-    @Test fun playsOnlyForAnOpenFilmPicture() {
+    @Test fun playsOnlyWhileTheCardsAreInView() {
         assertTrue(ok())
-        assertFalse(ok(on = false))
-        assertFalse(ok(film = false))
-        assertFalse(ok(onPicture = false))
+        assertFalse(ok(browsing = false))
+        assertFalse(ok(covered = true))
     }
 
     @Test fun givesWayToLocksAndOtherStreams() {

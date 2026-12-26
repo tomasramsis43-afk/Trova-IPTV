@@ -515,7 +515,7 @@ internal fun Episodes(vm: AppViewModel, s: Channel, d: Device, edge: EdgePad) {
             if (d.tv) Row {
                 if (idx > 0 && eps[idx - 1].season != e.season) Spacer(Modifier.width(30.dp))      // a new season starts here
                 TvEpisodeCard(
-                    e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, width = cardW, storySpace = anyStory,
+                    vm = vm, locked = vm.parental.needsPin(s), e = e, h = vm.historyByUrl[e.url], fallback = vm.info?.backdrop ?: s.logo, width = cardW, storySpace = anyStory,
                     focusRequester = if (idx == target) epFocus else null,
                     onFocused = {
                         vm.epFocusUrl = e.url; focusedEp = e.url
@@ -587,9 +587,9 @@ private fun EpisodeCard(
     }
 }
 
-/** Clean 16:9 still of an episode: only the watched line along its bottom. */
+/** Clean 16:9 still of an episode: only the watched line along its bottom. [over] stands on the picture, under that line. */
 @Composable
-private fun EpisodePicture(e: Episode, h: HistoryEntry?, fallback: String?, modifier: Modifier) {
+private fun EpisodePicture(e: Episode, h: HistoryEntry?, fallback: String?, modifier: Modifier, over: @Composable () -> Unit = {}) {
     val real = !e.image.isNullOrBlank()
     Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(SurfHigh)) {
         AsyncImage(
@@ -597,6 +597,7 @@ private fun EpisodePicture(e: Episode, h: HistoryEntry?, fallback: String?, modi
             contentScale = ContentScale.Crop, alpha = if (real) 1f else 0.45f,
             modifier = Modifier.fillMaxSize()
         )
+        over()
         val seen = if (h?.finished == true) 1f else h?.progress?.coerceIn(0f, 1f) ?: 0f
         if (seen > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
             Box(Modifier.fillMaxWidth(seen).fillMaxHeight().background(Color.White))
@@ -612,7 +613,7 @@ private fun EpisodePicture(e: Episode, h: HistoryEntry?, fallback: String?, modi
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun TvEpisodeCard(
-    e: Episode, h: HistoryEntry?, fallback: String?, width: Dp, storySpace: Boolean,
+    vm: AppViewModel, locked: Boolean, e: Episode, h: HistoryEntry?, fallback: String?, width: Dp, storySpace: Boolean,
     focusRequester: FocusRequester?, onFocused: () -> Unit, onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -632,7 +633,7 @@ private fun TvEpisodeCard(
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(FocusRing.toPx())
             )
-        }.clip(shape))
+        }.clip(shape)) { if (focused) CardPreview(vm, e.url, locked) }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(

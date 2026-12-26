@@ -606,7 +606,7 @@
     <string name="art_light">ألوان الصفحة من صورة الفيلم</string>
     <string name="idle_screen">شاشة توقف بأفلامك ومسلسلاتك</string>
     <string name="idle_hint">اضغط OK للفتح</string>
-    <string name="film_preview">لقطة صامتة في خلفية الفيلم</string>
+    <string name="film_preview">لقطة صامتة على صورة الفيلم أو الحلقة</string>
     <string name="film_preview_note">بتستهلك نت أكتر. لو الأفلام بقت ترفض تشتغل اقفلها، لأن اشتراكك ممكن يسمح بجهاز واحد بس</string>
     <string name="nav_sound">صوت خفيف عند التنقل</string>
     <string name="still_watching">لسه بتتفرج؟</string>

@@ -401,6 +401,7 @@ fun PosterCard(
                     modifier = Modifier.fillMaxSize().then(if (kindOf(ch) == Kind.Live) Modifier.padding(6.dp) else Modifier)
                 )
             }
+            if (focused && kindOf(ch) == Kind.Movie) CardPreview(vm, ch.url, locked)
             // Clean artwork: no title wordmark and no dark wash anywhere over the picture.
             if (!quiet) rating?.let { r -> RatingPill(r, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
             Row(
