@@ -452,6 +452,7 @@ private fun AppearancePage(vm: AppViewModel, s: Store, upd: (() -> Unit) -> Unit
             Toggle(S(R.string.art_light), Ui.artLight) { vm.applyArtLight(it); upd {} }
             Toggle(S(R.string.idle_screen), vm.idleOn) { vm.applyIdle(it); upd {} }
             Toggle(S(R.string.nav_sound), s.navSound) { upd { s.navSound = it } }
+            Toggle(S(R.string.film_preview), vm.previewOn) { vm.applyPreview(it); upd {}; if (it) vm.say(S(R.string.film_preview_note)) }
         }
         val accentNames = listOf(R.string.accent_brand, R.string.accent_teal, R.string.accent_rose, R.string.accent_amber, R.string.accent_green, R.string.accent_orange, R.string.accent_indigo)
         Row2(S(R.string.accent_label), S(accentNames[Ui.accent.coerceIn(0, accentNames.lastIndex)])) {

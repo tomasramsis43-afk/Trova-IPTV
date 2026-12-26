@@ -194,6 +194,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun applySideNav(v: Boolean) { sideNavOn = v; store.sideNav = v }
     var idleOn by mutableStateOf(store.idleScreen); internal set
     fun applyIdle(v: Boolean) { idleOn = v; store.idleScreen = v }
+    var previewOn by mutableStateOf(store.filmPreview); internal set
+    fun applyPreview(v: Boolean) { previewOn = v; store.filmPreview = v }
     fun applyArtLight(v: Boolean) { Ui.artLight = v; store.artLight = v }
     init { Ui.artLight = store.artLight }
 
