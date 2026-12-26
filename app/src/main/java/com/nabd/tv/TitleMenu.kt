@@ -87,7 +87,7 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
                         Spacer(Modifier.height(6.dp))
                         Text(tr(R.string.alt_sources).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextMuted)
                         alts.forEach { a ->
-                            Focusable(onClick = { close(); if (kind == Kind.Movie) vm.play(a) else vm.open(a) }) { ink ->
+                            LightRow(onClick = { close(); if (kind == Kind.Movie) vm.play(a) else vm.open(a) }) { ink ->
                                 Column {
                                     Text(a.name, fontSize = 15.sp, color = ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (a.group.isNotBlank()) Text(a.group, fontSize = 12.sp, color = ink.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
