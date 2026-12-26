@@ -2,7 +2,6 @@ package com.nabd.tv
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,6 +116,7 @@ internal fun ContinueCard(
                     focused = it.isFocused
                     if (it.isFocused) { vm.cardFocused(key, beside()); onFocused(key) } else vm.cardLeft(key)
                 }
+                .focusGlow(focused && d.tv, shape)
                 .clip(shape).background(SurfHigh)
                 .semantics(mergeDescendants = true) { contentDescription = if (sub.isEmpty()) item.title else item.title + ", " + sub }
                 .remoteLongPress { vm.continueMenu(item) }
@@ -130,9 +130,9 @@ internal fun ContinueCard(
                 StepButton(if (rtl) "\u203A" else "\u2039", Modifier.align(Alignment.CenterStart)) { vm.continueStep(item, -1) }
                 StepButton(if (rtl) "\u2039" else "\u203A", Modifier.align(Alignment.CenterEnd)) { vm.continueStep(item, 1) }
             }
-            if (focused) Box(Modifier.matchParentSize().border(FocusRing, Accent, shape))
+            if (focused) Box(Modifier.matchParentSize().focusRing(shape))
         }
-        CardCaption(item.title, sub, visible = focused || !d.tv)
+        CardCaption(shownName(item.title), sub, visible = focused || !d.tv)
     }
 }
 

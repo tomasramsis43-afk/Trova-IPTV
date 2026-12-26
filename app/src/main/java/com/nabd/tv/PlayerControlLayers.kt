@@ -52,7 +52,7 @@ internal fun BoxScope.PlayerControlLayers(
         val video = player.videoFormat?.let { "${it.width}×${it.height}" }
         VodOverlay(
             // TV: the series on top with the episode under it. Touch: only the season and episode number.
-            title = if (epLine == null) ch.name else if (dev.tv) vm.detail?.name ?: ch.name else epLine,
+            title = if (epLine == null) ch.shownName else if (dev.tv) vm.detail?.shownName ?: ch.name else epLine,
             subtitle = if (!dev.tv) video else if (ep != null) listOfNotNull(epLine, ep.title.takeIf { it.isNotBlank() }).joinToString(" · ") else if (!vod) ch.group else null,
             ui = ui, thumbnails = thumbnails, seekInterval = ui.seekInterval,
             hasPrev = vm.hasPreviousEpisode(ch), hasNext = vm.hasNextEpisode(ch),

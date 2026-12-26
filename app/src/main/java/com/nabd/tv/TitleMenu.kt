@@ -53,7 +53,7 @@ fun TitleMenu(vm: AppViewModel, c: Channel) {
                     Box(Modifier.width(if (wide) 340.dp else 260.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(SurfHigh)) {
                         AdaptiveArtImage(vm, c, landscape = true, modifier = Modifier.fillMaxSize(), cropFallback = true)
                     }
-                    Text(c.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(c.shownName, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val facts = listOfNotNull(
                         c.group.takeIf { it.isNotBlank() },
                         info?.year?.takeIf { it.isNotBlank() },

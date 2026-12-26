@@ -25,6 +25,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 
+/** Episodes that may start by themselves in a row before the viewer is asked. */
+internal const val STILL_WATCHING_AFTER = 3
+
 /** Cards drawn over the video: next episode, end of playback, resume, error. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -41,7 +44,7 @@ internal fun BoxScope.PlayerEndLayers(
     ui.nextEp?.let { ep ->
         NextEpisodeCard(
             ep = ep,
-            counting = store.autoNext && !ui.sleepEnd,
+            counting = store.autoNext && !ui.sleepEnd && !ui.askWatching, ask = ui.askWatching,
             nextFocus = nextFocus,
             onPlay = { ui.nextEp = null; vm.playNext() },
             onCancel = { ui.nextEp = null },
@@ -101,6 +104,7 @@ private const val NEXT_EP_MS = 5_000L      // keep in step with the auto-next de
 private fun NextEpisodeCard(
     ep: Episode,
     counting: Boolean,
+    ask: Boolean,
     nextFocus: FocusRequester,
     onPlay: () -> Unit,
     onCancel: () -> Unit,
@@ -120,7 +124,7 @@ private fun NextEpisodeCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            if (counting) S(R.string.player_next_in, ((left + 999) / 1000).toInt()) else S(R.string.a_938cb270),
+            if (counting) S(R.string.player_next_in, ((left + 999) / 1000).toInt()) else S(if (ask) R.string.still_watching else R.string.a_938cb270),
             color = OverlayText, fontSize = 13.sp, maxLines = 1
         )
         Text(

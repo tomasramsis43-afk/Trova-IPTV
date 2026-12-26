@@ -16,14 +16,18 @@ object SplashPosters {
     }
 }
 
+/** What may show by itself on the TV. Stricter than the lists: locked categories never do, even while they are unlocked. */
+internal fun AppViewModel.openTitles(): (Channel) -> Boolean {
+    val hidden = store.hiddenChannels; val off = store.hiddenGroups + store.lockedGroups; val level = store.parentalLevel
+    return { it.url !in hidden && it.group !in off && Classifier.maturity(it) <= level }
+}
+
 /** Remembers posters for the next start; also shows them now when there were none (first start). */
 internal suspend fun AppViewModel.updateSplashPosters() {
     val rules = store.splashRules()
     val m = movies; val s = series
     val list = withContext(Dispatchers.Default) {
-        val hidden = store.hiddenChannels; val off = store.hiddenGroups + store.lockedGroups; val level = store.parentalLevel
-        // Stricter than the lists: locked categories never show here, even while they are unlocked.
-        SplashPosters.pick(m, s) { it.url !in hidden && it.group !in off && Classifier.maturity(it) <= level }
+        SplashPosters.pick(m, s, openTitles())
     }
     if (list.isEmpty() || rules != store.splashRules()) return     // another profile, provider or lock was set meanwhile
     store.saveSplashPosters(list, rules)

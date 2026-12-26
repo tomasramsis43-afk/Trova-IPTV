@@ -72,7 +72,7 @@ fun rememberImageChain(urls: List<String>): ImageChain {
 fun ArtPlaceholder(title: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(SurfHigh), contentAlignment = Alignment.Center) {
         Text(
-            title, color = TextSecondary, fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
+            shownName(title), color = TextSecondary, fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(10.dp)
         )
     }

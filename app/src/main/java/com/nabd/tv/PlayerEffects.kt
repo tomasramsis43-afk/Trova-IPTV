@@ -327,6 +327,7 @@ internal fun PlayerCore.EngineEffects() {
                             } else {
                                 val next = vm.nextEpisodeOf(chRef.value)
                                 if (next != null) {
+                                    ui.askWatching = store.autoNext && vm.autoRun >= STILL_WATCHING_AFTER
                                     ui.nextEp = next
                                 } else {
                                     ui.ended = true
@@ -571,9 +572,9 @@ internal fun PlayerCore.SessionEffects() {
 
     LaunchedEffect(ui.nextEp) {
         val target = ui.nextEp ?: return@LaunchedEffect
-        if (!store.autoNext || ui.sleepEnd) return@LaunchedEffect
+        if (!store.autoNext || ui.sleepEnd || ui.askWatching) return@LaunchedEffect
         delay(5_000)
-        if (ui.nextEp == target) { ui.nextEp = null; vm.playNext() }
+        if (ui.nextEp == target) { ui.nextEp = null; vm.autoRun++; vm.playNext() }
     }
 
     LaunchedEffect(Unit) {

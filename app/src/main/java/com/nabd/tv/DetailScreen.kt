@@ -126,7 +126,7 @@ fun DetailScreen(vm: AppViewModel) {
             alignment = Alignment.Center
         ) {
             Text(
-                c.name, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 3f), 14f)), fontSize = if (narrow) 18.sp else if (d.tv) 26.sp else 22.sp,
+                c.shownName, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 3f), 14f)), fontSize = if (narrow) 18.sp else if (d.tv) 26.sp else 22.sp,
                 lineHeight = if (d.tv) 32.sp else 28.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 // Same width cap as a logo, so a long title wraps to two lines instead of becoming one very wide line.
@@ -345,7 +345,7 @@ fun DetailScreen(vm: AppViewModel) {
             WorksRow(vm, edge, vm.similarWorks, R.string.detail_similar, "sim|")
             Spacer(Modifier.height(24.dp))
         }
-        if (showFull && info != null) FullDetails(c.name, typeLabel, info, fullFocus, edge, narrow) { showFull = false }
+        if (showFull && info != null) FullDetails(c.shownName, typeLabel, info, fullFocus, edge, narrow) { showFull = false }
     }
 }
 
@@ -627,7 +627,7 @@ private fun TvEpisodeCard(
             if (!focused) return@drawBehind
             val gap = 4.5.dp.toPx(); val r = 12.dp.toPx() + gap
             drawRoundRect(
-                Ink, topLeft = Offset(-gap, -gap),
+                Ambient.ring.value, topLeft = Offset(-gap, -gap),
                 size = androidx.compose.ui.geometry.Size(size.width + 2 * gap, size.height + 2 * gap),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(FocusRing.toPx())
