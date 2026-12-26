@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -115,8 +114,8 @@ fun PageBtn(
 ) {
     var focused by remember { mutableStateOf(false) }
     val solid = primary || focused
-    val fg = if (solid) Bg else if (selected) Accent else Ink
-    val ring = Accent
+    val quiet = if (selected) Ambient.accent.copy(alpha = 0.2f) else Ink.copy(alpha = 0.14f)
+    val fg = if (solid) Bg else if (selected) Ambient.accent else Ink
     Row(
         modifier.height(LocalDevice.current.control)
             .onFocusChanged { focused = it.isFocused }
@@ -124,14 +123,14 @@ fun PageBtn(
                 if (!focused) return@drawBehind
                 val gap = 4.5.dp.toPx(); val r = 12.dp.toPx() + gap
                 drawRoundRect(
-                    ring, topLeft = androidx.compose.ui.geometry.Offset(-gap, -gap),
+                    Ambient.ring.value, topLeft = androidx.compose.ui.geometry.Offset(-gap, -gap),
                     size = androidx.compose.ui.geometry.Size(size.width + 2 * gap, size.height + 2 * gap),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(FocusRing.toPx())
                 )
             }
             .clip(RoundedCornerShape(12.dp))
-            .background(if (solid) Ink else if (selected) Accent.copy(alpha = 0.2f) else Ink.copy(alpha = 0.14f))
+            .drawBehind { drawRect(if (focused) Ink else if (primary) Ambient.button.value else quiet) }
             .semantics { if (description != null) contentDescription = description; this.selected = selected }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = if (text.isEmpty()) 13.dp else 20.dp),
@@ -353,6 +352,7 @@ fun PosterCard(
                     focused = it.isFocused
                     if (it.isFocused) { vm.cardFocused(focusKey, beside()); onFocusExtra?.invoke() } else vm.cardLeft(focusKey)
                 }
+                .focusGlow(focused && d.tv, shape)
                 .clip(shape)
                 .background(SurfHigh)
                 .semantics(mergeDescendants = true) { contentDescription = ch.name }   // screen readers announce the title
@@ -407,13 +407,14 @@ fun PosterCard(
                     }
                 }
             }
-            if (focused) Box(Modifier.matchParentSize().border(FocusRing, Accent, shape))
+            if (focused) Box(Modifier.matchParentSize().focusRing(shape))
         }
         // Option "hide names under posters": movies and series only; live channels always keep their name.
         val hideName = vm.hidePosterTitles && kindOf(ch) != Kind.Live
-        if (quiet) CardCaption(ch.name, listOfNotNull(rating?.let { "★ $it" }, ch.group.takeIf { it.isNotBlank() }).joinToString("  ·  "), focused && !hideName)
+        val name = if (vm.store.mergeVodDuplicates) ch.shownName else ch.name        // copies shown side by side need their tags
+        if (quiet) CardCaption(name, listOfNotNull(rating?.let { "★ $it" }, ch.group.takeIf { it.isNotBlank() }).joinToString("  ·  "), focused && !hideName)
         else if (!hideName) Text(
-            ch.name,
+            name,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
             fontSize = if (d.tv) 13.sp else 12.sp, lineHeight = if (d.tv) 16.sp else 15.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,

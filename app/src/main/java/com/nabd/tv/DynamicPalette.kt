@@ -60,18 +60,21 @@ object ArtworkPaletteCache {
         return withContext(Dispatchers.IO) {
             cache.get(url)?.let { return@withContext it }
             if (!misses.add(url)) return@withContext null
-            runCatching {
+            try {
                 val request = ImageRequest.Builder(ctx)
                     .data(url)
                     .size(88)
                     .allowHardware(false)
                     .build()
                 val result = ctx.imageLoader.execute(request)
-                val drawable = (result as? SuccessResult)?.drawable ?: return@runCatching null
+                val drawable = (result as? SuccessResult)?.drawable
+                    ?: return@withContext null.also { misses.remove(url) }      // not loaded this time: ask again later
                 val bitmap = (drawable as? BitmapDrawable)?.bitmap
                     ?: drawable.toBitmap(64, 64, Bitmap.Config.ARGB_8888)
                 extract(bitmap)?.also { cache.put(url, it) }
-            }.getOrNull()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                misses.remove(url); throw e                                     // the title was left before the picture came
+            } catch (_: Exception) { null }
         }
     }
 

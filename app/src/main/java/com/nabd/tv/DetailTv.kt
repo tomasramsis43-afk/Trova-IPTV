@@ -2,6 +2,7 @@ package com.nabd.tv
 
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -84,6 +86,9 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
     val heroFocus = remember { FocusRequester() }
     // Coming back from an episode opens the page itself, where the episode row takes the focus a moment later.
     var hero by remember { mutableStateOf(!(isSeries && vm.epFocusUrl != null)) }
+    // The picture stays from the page before; its shade lifts and then the name comes up on it.
+    val intro = remember { Animatable(if (hero) 0f else 1f) }
+    LaunchedEffect(Unit) { intro.animateTo(1f, tween(450, delayMillis = 200)) }
     val page = animateFloatAsState(if (hero) 0f else 1f, tween(260), label = "detailPage")   // read only while drawing
     val playFocus = remember { FocusRequester() }
     val storyFocus = remember { FocusRequester() }
@@ -126,7 +131,7 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
         TvBackdrop(vm, c, wash = { page.value })
         if (isSeries) SoftBackdrop(ArtStore.get(c).pick(true)) { soft.value * page.value }
         HeroTitle(
-            c, shown = { 1f - page.value }, onStep = { vm.stepDetail(it) }, onDown = { runCatching { playFocus.requestFocus() } }, onPlay = mainAction(vm, c, isSeries).second,
+            c, shown = { (1f - page.value) * intro.value }, onStep = { vm.stepDetail(it) }, onDown = { runCatching { playFocus.requestFocus() } }, onPlay = mainAction(vm, c, isSeries).second,
             // Above the page only while it is the active one, so an air mouse reaches whatever is visible.
             modifier = Modifier.zIndex(if (hero) 1f else 0f).focusRequester(heroFocus).onFocusChanged { if (it.isFocused) hero = true }
         )
@@ -191,7 +196,7 @@ internal fun TvDetailScreen(vm: AppViewModel, c: Channel) {
             WorksRow(vm, edge, vm.similarWorks, R.string.detail_similar, "sim|")
         }
         if (showFull && info != null) FullDetails(
-            c.name, tr(if (isSeries) R.string.detail_type_series else R.string.detail_type_movie), info, fullFocus, edge, narrow = false
+            c.shownName, tr(if (isSeries) R.string.detail_type_series else R.string.detail_type_movie), info, fullFocus, edge, narrow = false
         ) { showFull = false }
     }
 }
@@ -202,7 +207,7 @@ private fun SoftBackdrop(url: String?, shown: () -> Float) {
     if (url.isNullOrBlank()) return
     val ctx = LocalContext.current
     val req = remember(url) { ImageRequest.Builder(ctx).data(url).size(256, 144).transformations(SoftBlur).build() }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.background(Bg)) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.drawBehind { drawRect(Ambient.page.value) }) {
         AsyncImage(model = req, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.5f))
     }
 }
@@ -238,7 +243,7 @@ private fun HeroTitle(c: Channel, shown: () -> Float, onStep: (Int) -> Unit, onD
         Box(Modifier.padding(bottom = 96.dp), contentAlignment = Alignment.Center) {
             TitleLogo(c.name, kindOf(c), null, height = 88.dp, alignment = Alignment.Center) {
                 Text(
-                    c.name, modifier = Modifier.widthIn(max = 560.dp), textAlign = TextAlign.Center, color = Color.White,
+                    c.shownName, modifier = Modifier.widthIn(max = 560.dp), textAlign = TextAlign.Center, color = Color.White,
                     style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 3f), 14f)),
                     fontSize = 36.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )

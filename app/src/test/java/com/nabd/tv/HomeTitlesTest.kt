@@ -17,6 +17,14 @@ class HomeTitlesTest {
         for (n in listOf("1917", "Blade Runner 2049", "It: Chapter Two", "Spider-Man", "Mr. Robot", "Arcane")) assertEquals(n, HomeTitles.clean(n))
     }
 
+    @Test fun inTheAppNotesStayAndCodesGo() {
+        assertEquals("وعاد الحب", HomeTitles.inApp("وعاد الحب-CL"))
+        assertEquals("Frozen (مدبلج)", HomeTitles.inApp("AR - Frozen (مدبلج) 1080p"))
+        assertEquals("Naruto (Dubbed)", HomeTitles.inApp("Naruto (Dubbed) [FHD]"))
+        assertEquals("Dune", HomeTitles.inApp("Dune (2021)"))
+        for (n in listOf("Spider-Man", "X-MEN", "WALL-E", "الاختيار-DUB")) assertEquals(n, HomeTitles.inApp(n))
+    }
+
     @Test fun neverEmpty() {
         assertEquals("(500)", HomeTitles.clean("(500)"))
         assertEquals("4K", HomeTitles.clean(" 4K "))

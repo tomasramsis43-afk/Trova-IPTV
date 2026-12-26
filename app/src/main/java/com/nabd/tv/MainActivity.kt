@@ -41,8 +41,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); AppState.foreground = true; vm.renewLoginOnResume(); vm.checkWaitingSeries(); vm.syncOnResume(); vm.startLiveSync() }
+    override fun onUserInteraction() { super.onUserInteraction(); vm.lastInputAt = android.os.SystemClock.uptimeMillis(); vm.autoRun = 0 }
+
     override fun onStop() {
         super.onStop()
+        vm.idle = false
         AppState.foreground = false
         LiveSync.stop()
         CloudData.flush(vm.repo)
@@ -101,6 +104,21 @@ class MainActivity : ComponentActivity() {
         WatchNext.urlFrom(intent)?.let { vm.resumeFromWatchNext(it) }
     }
 
+    private val audio by lazy { getSystemService(AUDIO_SERVICE) as? android.media.AudioManager }
+
+    /** Quiet click for the arrows on the pages (never over a video). */
+    private fun navSound(key: Int) {
+        val fx = when (key) {
+            KeyEvent.KEYCODE_DPAD_UP -> android.media.AudioManager.FX_FOCUS_NAVIGATION_UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> android.media.AudioManager.FX_FOCUS_NAVIGATION_DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> android.media.AudioManager.FX_FOCUS_NAVIGATION_LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> android.media.AudioManager.FX_FOCUS_NAVIGATION_RIGHT
+            else -> return
+        }
+        if (vm.screen == Screen.Player || vm.screen == Screen.MultiView || !vm.store.navSound) return
+        runCatching { audio?.playSoundEffect(fx, 0.25f) }
+    }
+
     /**
      * Some TV remotes send ESC (or DEL) instead of KEYCODE_BACK. Those keys never reach the Compose
      * BackHandlers, so Back appeared dead — especially inside the player menus. Translate them to the
@@ -109,6 +127,17 @@ class MainActivity : ComponentActivity() {
     // Intentional Activity override: translate remote-specific Back keys into Android Back handling.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (vm.idle) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> return super.dispatchKeyEvent(event)
+            }
+            // The whole press belongs to the screen saver: nothing of it reaches the page underneath.
+            if (event.action == KeyEvent.ACTION_UP) vm.endIdle(
+                open = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            )
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) navSound(event.keyCode)
         if (event.action == KeyEvent.ACTION_DOWN) { vm.lastKey = event.keyCode; vm.lastKeyAt = android.os.SystemClock.uptimeMillis() }
         if (event.action == KeyEvent.ACTION_UP) {
             val backLike = event.keyCode == KeyEvent.KEYCODE_ESCAPE ||
@@ -159,5 +188,7 @@ private fun AppContent(vm: AppViewModel) {
             Screen.Settings -> SettingsScreen(vm)
         }
         Overlays(vm)
+        AmbientDriver()
+        IdleGuard(vm)
     }
 }

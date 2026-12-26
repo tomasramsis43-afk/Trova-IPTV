@@ -194,7 +194,7 @@ private fun RailItem(
     var focused by remember { mutableStateOf(false) }
     val tint = when {
         focused -> Bg          // solid light circle with a dark icon: unmistakable from the sofa
-        selected -> Accent
+        selected -> Ambient.accent
         else -> TextSecondary
     }
     Box(
@@ -202,7 +202,7 @@ private fun RailItem(
             .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clip(CircleShape)
-            .background(if (focused) Ink else if (selected) Accent.copy(alpha = 0.20f) else Color.Transparent)
+            .background(if (focused) Ink else if (selected) Ambient.accent.copy(alpha = 0.20f) else Color.Transparent)
             .semantics { contentDescription = label }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center

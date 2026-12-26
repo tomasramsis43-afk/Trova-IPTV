@@ -147,6 +147,15 @@ class Store(private val ctx: Context) {
     var sideNav: Boolean
         get() = g.getBoolean("sideNav", false)
         set(v) = g.edit().putBoolean("sideNav", v).apply()
+    var idleScreen: Boolean
+        get() = g.getBoolean("idleScreen", true)
+        set(v) = g.edit().putBoolean("idleScreen", v).apply()
+    var artLight: Boolean
+        get() = g.getBoolean("artLight", true)
+        set(v) = g.edit().putBoolean("artLight", v).apply()
+    var navSound: Boolean
+        get() = g.getBoolean("navSound", true)
+        set(v) = g.edit().putBoolean("navSound", v).apply()
 
     /** Re-read everything from the provider every so many hours; 0 = only by hand. ("autoRefresh" is the on/off switch it replaced.) */
     var refreshHours: Int

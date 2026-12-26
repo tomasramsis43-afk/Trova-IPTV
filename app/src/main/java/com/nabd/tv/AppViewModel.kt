@@ -102,6 +102,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Last remote key pressed on the page itself (keys pressed inside dialogs are not seen here). */
     @JvmField internal var lastKey = 0
     @JvmField internal var lastKeyAt = 0L
+    /** Any key, touch or mouse move, wherever it happened. */
+    @JvmField internal var lastInputAt = android.os.SystemClock.uptimeMillis()
+    /** Episodes started by themselves since then. */
+    @JvmField internal var autoRun = 0
+    /** The screen saver is on, with this title. */
+    var idle by mutableStateOf(false); internal set
+    @JvmField internal var idleTitle: Channel? = null
     /** Where the remote should land when entering the page: the card you left, else the first card. */
     fun contentEntry(): androidx.compose.ui.focus.FocusRequester? =
         FocusRules.entry(lastFocusKey, besideFocus, firstKey) { it in cardFocus }?.let { cardFocus[it] }
@@ -185,6 +192,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun applyHidePosterTitles(v: Boolean) { hidePosterTitles = v; store.hidePosterTitles = v }
     var sideNavOn by mutableStateOf(store.sideNav); internal set
     fun applySideNav(v: Boolean) { sideNavOn = v; store.sideNav = v }
+    var idleOn by mutableStateOf(store.idleScreen); internal set
+    fun applyIdle(v: Boolean) { idleOn = v; store.idleScreen = v }
+    fun applyArtLight(v: Boolean) { Ui.artLight = v; store.artLight = v }
+    init { Ui.artLight = store.artLight }
 
     /** The first screen has something real to show: cached lists loaded, or an error / the setup screen is needed. */
     fun startupReady(): Boolean = screen == Screen.Setup || error != null || (!loading && all.isNotEmpty() && !vodLoading)

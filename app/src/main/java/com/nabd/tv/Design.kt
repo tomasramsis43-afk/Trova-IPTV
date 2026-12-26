@@ -50,6 +50,8 @@ object Ui {
     var accent by mutableIntStateOf(0)
     /** True black canvas on dark mode (saves power on OLED panels, deepest contrast). */
     var black by mutableStateOf(false)
+    /** TV pages take their light from the artwork (see [Ambient]). */
+    var artLight by mutableStateOf(true)
 }
 
 /** Accent colour choices: text/outline tone on dark, solid fill on dark (white text stays readable), and the single tone used on light. */
@@ -144,7 +146,7 @@ fun Modifier.glass(
     .background(if (focused || selected) tint.copy(alpha = 0.16f) else GlassFill)
     .then(
         when {
-            focused -> Modifier.border(FocusRing, tint, shape)
+            focused -> if (tint == Accent) Modifier.focusRing(shape) else Modifier.border(FocusRing, tint, shape)
             Ui.dark -> Modifier
             else -> Modifier.border(1.dp, if (selected) tint.copy(alpha = 0.55f) else GlassBorder, shape)
         }

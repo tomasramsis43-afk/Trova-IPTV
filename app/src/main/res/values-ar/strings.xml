@@ -603,6 +603,11 @@
     <string name="rail_library">المكتبة</string>
     <string name="rail_settings">الإعدادات</string>
     <string name="rail_profiles">الملفات الشخصية</string>
+    <string name="art_light">ألوان الصفحة من صورة الفيلم</string>
+    <string name="idle_screen">شاشة توقف بأفلامك ومسلسلاتك</string>
+    <string name="idle_hint">اضغط OK للفتح</string>
+    <string name="nav_sound">صوت خفيف عند التنقل</string>
+    <string name="still_watching">لسه بتتفرج؟</string>
     <string name="side_nav_label">قائمة جانبية على التلفزيون</string>
     <string name="gauth_title">الحساب في جوجل</string>
     <string name="gauth_sign_in">تسجيل الدخول بجوجل</string>

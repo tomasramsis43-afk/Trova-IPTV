@@ -1,6 +1,7 @@
 package com.nabd.tv
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,10 +23,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,9 +52,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 internal fun TvHome(vm: AppViewModel, d: Device, c: Channel, inset: Dp, shift: () -> Float = { 0f }, row: @Composable (Modifier) -> Unit) {
     val edge = edgePad(d)
+    val intro = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { intro.animateTo(1f, tween(320)) }
     Box(Modifier.fillMaxSize()) {
         TvBackdrop(vm, c)
-        Column(Modifier.fillMaxSize().padding(start = inset).graphicsLayer { translationX = shift() }) {
+        Column(Modifier.fillMaxSize().padding(start = inset).graphicsLayer { translationX = shift(); alpha = intro.value }) {
             // Only the buttons take the focus here, so Up from the first row always lands on something visible.
             Box(Modifier.fillMaxWidth().height(d.oneRowHeroHeight).padding(start = edge.start, end = edge.end, bottom = 14.dp)) {
                 Column(Modifier.align(Alignment.BottomStart)) {
@@ -85,10 +92,14 @@ private fun TvHomeActions(vm: AppViewModel, c: Channel) {
     }
 }
 
+/** Strength of the washes on screen now. */
+private val lastWash = floatArrayOf(1f)
+
 /**
  * Full-screen artwork with the washes that keep the text side and the lower rows readable. The picture follows the title
  * only once the remote rests on it and its artwork is known, so walking along a row does not load a full-screen image per
- * card or flash an empty frame between two pictures. [wash] is how strong the washes are: 0 shows the bare picture.
+ * card or flash an empty frame between two pictures. It also lights the page (see [Ambient]). [wash] is how strong the washes are: 0 shows the bare picture;
+ * a new page starts from the strength the last one ended with, so a title opens out of the same picture.
  */
 @Composable
 internal fun TvBackdrop(vm: AppViewModel, c: Channel, wash: () -> Float = { 1f }) {
@@ -103,17 +114,29 @@ internal fun TvBackdrop(vm: AppViewModel, c: Channel, wash: () -> Float = { 1f }
         }
         shown = c
     }
+    val ctx = LocalContext.current
+    val owner = remember { Any() }
+    val art = if (kindOf(shown) == Kind.Live || !Ui.artLight) null else ArtStore.get(shown).pick(true)
+    DisposableEffect(owner) { onDispose { Ambient.clear(owner) } }
+    LaunchedEffect(shown.url, art) { Ambient.show(owner, ArtworkPaletteCache.peek(art) ?: ArtworkPaletteCache.load(ctx, art)) }
+    val from = remember { lastWash[0] }
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(520)) }
+    val strength = { (from + (wash() - from) * enter.value).also { lastWash[0] = it } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val bg = Bg
-    val side = listOf(0f to bg.copy(alpha = 0.94f), 0.08f to bg.copy(alpha = 0.94f), 0.36f to bg.copy(alpha = 0.72f), 0.68f to bg.copy(alpha = 0f), 1f to bg.copy(alpha = 0f))
-    val stops = if (rtl) side.map { (1f - it.first) to it.second }.reversed() else side
-    Box(Modifier.fillMaxSize().background(bg)) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Ambient.page.value) }) {
         if (kindOf(shown) == Kind.Live) AsyncImage(
             model = shown.logo, contentDescription = null, contentScale = ContentScale.Fit, alignment = Alignment.Center,
             modifier = Modifier.fillMaxSize().padding(start = 320.dp, top = 40.dp, end = 40.dp, bottom = 260.dp).alpha(0.5f)
         ) else AdaptiveArtImage(vm, shown, landscape = true, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = wash() }.background(Brush.horizontalGradient(*stops.toTypedArray())))
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = wash() }.background(Brush.verticalGradient(0.38f to bg.copy(alpha = 0f), 0.66f to bg.copy(alpha = 0.9f), 0.86f to bg)))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = strength() }.drawWithCache {
+            val bg = Ambient.page.value
+            val side = listOf(0f to bg.copy(alpha = 0.94f), 0.08f to bg.copy(alpha = 0.94f), 0.36f to bg.copy(alpha = 0.72f), 0.68f to bg.copy(alpha = 0f), 1f to bg.copy(alpha = 0f))
+            val stops = if (rtl) side.map { (1f - it.first) to it.second }.reversed() else side
+            val across = Brush.horizontalGradient(*stops.toTypedArray())
+            val down = Brush.verticalGradient(0.38f to bg.copy(alpha = 0f), 0.66f to bg.copy(alpha = 0.9f), 0.86f to bg)
+            onDrawBehind { drawRect(across); drawRect(down) }
+        })
     }
 }
 
@@ -127,7 +150,7 @@ internal fun TvTitleBlock(vm: AppViewModel, c: Channel, info: VodInfo?, plotLine
     val kind = kindOf(c)
     Column(Modifier.widthIn(max = 480.dp)) {
         Box(if (steady) Modifier.height(64.dp) else Modifier, contentAlignment = Alignment.CenterStart) { TitleLogo(c.name, kind, null, height = 64.dp, onLight = !Ui.dark) {
-            Text(c.name, fontSize = 36.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = if (plotLines > 2) 2 else 1, overflow = TextOverflow.Ellipsis)
+            Text(c.shownName, fontSize = 36.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = if (plotLines > 2) 2 else 1, overflow = TextOverflow.Ellipsis)
         } }
         val rating = (if (vm.store.tmdbKey.isNotBlank()) info?.rating else info?.rating?.takeIf { it.isNotBlank() } ?: ratingBadge(c))
             ?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }

@@ -66,6 +66,8 @@ class PlayerUiState {
     var sleepEnd by mutableStateOf(false)
     var resumeAt by mutableLongStateOf(-1L)
     var nextEp by mutableStateOf<Episode?>(null)
+    /** Several episodes ran without a touch of the remote: the next one waits for an answer. */
+    var askWatching by mutableStateOf(false)
     var ended by mutableStateOf(false)
     var digits by mutableStateOf("")
     var zapBanner by mutableStateOf(false)
