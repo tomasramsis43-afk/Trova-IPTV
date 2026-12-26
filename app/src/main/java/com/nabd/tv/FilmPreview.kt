@@ -22,37 +22,41 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import kotlinx.coroutines.delay
 
-/** When a silent piece of the film may play behind its name. It is a second stream for the provider, so it gives way to every other one. */
+/** When a silent piece may play inside a card. It is a second stream for the provider, so it gives way to every other one. */
 internal object PreviewRules {
-    const val REST_MS = 3_000L      // the remote stays on the title this long first
+    const val REST_MS = 3_000L      // the remote stays on the card this long first
     const val CLIP_MS = 40_000L
     const val START_MS = 5 * 60_000L        // past the opening titles
 
-    fun allowed(on: Boolean, film: Boolean, locked: Boolean, onPicture: Boolean, streamBusy: Boolean): Boolean =
-        on && film && !locked && onPicture && !streamBusy
+    fun allowed(browsing: Boolean, covered: Boolean, locked: Boolean, streamBusy: Boolean): Boolean =
+        browsing && !covered && !locked && !streamBusy
 }
 
-/** The silent piece of [c] over its picture while [onPicture]; anything that goes wrong just leaves the picture. */
+/**
+ * The silent piece of the film or episode at [url] over the picture of its card. Compose it only for the card under the remote;
+ * it does nothing unless the setting is on, and anything that goes wrong just leaves the picture.
+ */
 @Composable
-internal fun FilmPreview(vm: AppViewModel, c: Channel, onPicture: Boolean) {
+internal fun CardPreview(vm: AppViewModel, url: String, locked: Boolean) {
+    if (!vm.previewOn || !LocalDevice.current.tv) return
     val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val downloads by Downloads.items.collectAsState()
     val busy = downloads.any { it.status == DlStatus.Downloading } || vm.recordings.any { it.status == RecStatus.Recording }
-    val here = onPicture && vm.screen == Screen.Detail && vm.menu == null && !vm.idle && state.isAtLeast(Lifecycle.State.STARTED)
-    val may = PreviewRules.allowed(vm.previewOn, kindOf(c) == Kind.Movie, vm.parental.needsPin(c), here, busy)
-    var run by remember(c.url) { mutableStateOf(false) }
-    LaunchedEffect(c.url, may) {
+    val browsing = (vm.screen == Screen.Main || vm.screen == Screen.Detail) && state.isAtLeast(Lifecycle.State.STARTED)
+    val may = PreviewRules.allowed(browsing, covered = vm.menu != null || vm.idle, locked = locked, streamBusy = busy)
+    var run by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(url, may) {
         run = false
         if (!may) return@LaunchedEffect
         delay(PreviewRules.REST_MS)
         run = true
     }
-    if (may && run) key(c.url) { PreviewClip(vm, c) { run = false } }
+    if (may && run) key(url) { PreviewClip(vm, url) { run = false } }
 }
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun PreviewClip(vm: AppViewModel, c: Channel, onEnd: () -> Unit) {
+private fun PreviewClip(vm: AppViewModel, url: String, onEnd: () -> Unit) {
     val ctx = LocalContext.current
     val end by rememberUpdatedState(onEnd)
     var seen by remember { mutableStateOf(false) }
@@ -77,7 +81,7 @@ private fun PreviewClip(vm: AppViewModel, c: Channel, onEnd: () -> Unit) {
             override fun onPlaybackStateChanged(playbackState: Int) { if (playbackState == Player.STATE_ENDED) end() }
         }
         player.addListener(l)
-        player.setMediaItem(mediaItemFor(c.url), PreviewRules.START_MS)
+        player.setMediaItem(mediaItemFor(url), PreviewRules.START_MS)
         player.prepare()
         player.playWhenReady = true
         onDispose { player.removeListener(l); player.release() }

@@ -606,7 +606,7 @@
     <string name="art_light">Colours from the artwork</string>
     <string name="idle_screen">Screen saver with your titles</string>
     <string name="idle_hint">OK to open</string>
-    <string name="film_preview">Silent scene behind the film</string>
+    <string name="film_preview">Silent scene on the film or episode card</string>
     <string name="film_preview_note">Uses more internet. If films stop starting, turn it off: your subscription may allow one device only</string>
     <string name="nav_sound">Click sound when moving</string>
     <string name="still_watching">Still watching?</string>
