@@ -107,21 +107,24 @@ fun MainScreen(vm: AppViewModel) {
     val sideNav = d.tv && vm.sideNavOn          // optional TV layout: vertical menu on the start edge instead of the top bar
     var searchOpen by remember { mutableStateOf(false) }
     var searchTick by remember { mutableStateOf(0) }
-    val searchReq = remember { androidx.compose.ui.focus.FocusRequester() }
+    val searchShown = searchOpen || vm.query.isNotEmpty()
+    LaunchedEffect(vm.tab) { searchOpen = false }      // another section starts without the field
     val pageReq = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         if (sideNav) {
-            Content(vm, d, 12.dp, Modifier.fillMaxSize().focusRequester(pageReq).focusGroup(), inset = if (tucked) 0.dp else RAIL_W, menuOpen = tucked && menuOpen)
+            // While the search field is open the page starts below it, so it never covers the results.
+            Content(vm, d, if (searchShown) 10.dp + d.control + 6.dp else 12.dp, Modifier.fillMaxSize().focusRequester(pageReq).focusGroup(), inset = if (tucked) 0.dp else RAIL_W, menuOpen = tucked && menuOpen)
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = RAIL_W)) {
-                if (searchOpen || vm.query.isNotEmpty()) {
+                if (searchShown) {
                     val edge = edgePad(d)
                     Box(Modifier.padding(start = edge.start, end = edge.end, top = 10.dp)) {
-                        SearchField(vm.query, { vm.query = it }, Modifier.focusRequester(searchReq))
+                        SearchField(vm.query, { vm.query = it }, startTyping = searchTick)
                     }
-                    LaunchedEffect(searchTick) { if (searchTick > 0) { delay(150); runCatching { searchReq.requestFocus() } } }
                 }
                 StatusStrip(vm, d)
             }
+            // Back closes the opened field (and its search) and returns the remote to the page.
+            BackHandler(enabled = searchOpen) { searchOpen = false; vm.query = ""; vm.focusContentTick++ }
             SideRail(vm, onSearch = { searchOpen = true; searchTick++ }, overArt = onArt, enterPage = { runCatching { pageReq.requestFocus() } }, tucked = tucked, onOpen = { menuOpen = it })
         } else {
             Content(vm, d, barH, Modifier.fillMaxSize())

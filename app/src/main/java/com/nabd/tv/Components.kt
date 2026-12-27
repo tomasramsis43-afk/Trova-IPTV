@@ -141,9 +141,12 @@ fun PageBtn(
     }
 }
 
-/** Glass search pill. On touch devices it can fill the available width; on TV it stays compact until used. */
+/**
+ * Glass search pill. On touch devices it can fill the available width; on TV it stays compact until used.
+ * [startTyping]: raise it (from 0) to put the cursor in the field and open the keyboard, e.g. when a search icon opens the field.
+ */
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false) {
+fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false, startTyping: Int = 0) {
     val d = LocalDevice.current
     // TV: landing on the field with the D-pad only highlights it; typing (keyboard) starts when OK is pressed.
     val remote = d.tv
@@ -153,6 +156,11 @@ fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = 
     val inputFocus = remember { FocusRequester() }
     val focused = fieldFocused || pillFocused
     LaunchedEffect(editing) { if (remote && editing) runCatching { inputFocus.requestFocus() } }
+    LaunchedEffect(startTyping) {
+        if (startTyping == 0) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }      // the field has just been added: let it settle first
+        if (remote) editing = true else runCatching { inputFocus.requestFocus() }
+    }
     val w by animateDpAsState(if (focused || value.isNotEmpty()) 230.dp else 130.dp, tween(160), label = "searchW")
     val shape = RoundedCornerShape(Radius.pill)
     Row(

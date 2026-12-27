@@ -57,7 +57,11 @@ fun openMoreMenu(vm: AppViewModel) {
 @Composable
 fun AppBar(vm: AppViewModel, d: Device, onArt: Boolean = false) {
     var searchOpen by remember { mutableStateOf(false) }
+    var searchTick by remember { mutableStateOf(0) }
     val wide = d.widthDp >= 780
+    val searchShown = !wide && (searchOpen || vm.query.isNotEmpty())
+    // Back closes the opened field before it leaves the page or the app.
+    androidx.activity.compose.BackHandler(enabled = !wide && searchOpen) { searchOpen = false; vm.query = "" }
     val tabs = visibleTabs(vm)
     val reqs = remember { Tab.entries.associateWith { FocusRequester() } }
 
@@ -98,7 +102,9 @@ fun AppBar(vm: AppViewModel, d: Device, onArt: Boolean = false) {
             } else {
                 Spacer(Modifier.weight(1f))
                 IconBtn(Ic.Mic, { startVoice() }, size = 40.dp)
-                IconBtn(if (searchOpen) Ic.Close else Ic.Search, { searchOpen = !searchOpen }, size = 40.dp)
+                IconBtn(if (searchShown) Ic.Close else Ic.Search, {
+                    if (searchShown) { searchOpen = false; vm.query = "" } else { searchOpen = true; searchTick++ }
+                }, size = 40.dp)
             }
             if (vm.profileList.size > 1) {
                 IconBtn(Ic.User, { vm.openProfiles() }, size = if (wide) null else 40.dp)
@@ -108,9 +114,9 @@ fun AppBar(vm: AppViewModel, d: Device, onArt: Boolean = false) {
         if (!wide) {
             SectionBar(vm, d, tabs, reqs, onArt, Modifier.fillMaxWidth().padding(top = 6.dp))
         }
-        if (!wide && (searchOpen || vm.query.isNotEmpty())) {
+        if (searchShown) {
             Spacer(Modifier.height(8.dp))
-            SearchField(vm.query, { vm.query = it }, fillWidth = true)
+            SearchField(vm.query, { vm.query = it }, fillWidth = true, startTyping = searchTick)
         }
     }
 }
