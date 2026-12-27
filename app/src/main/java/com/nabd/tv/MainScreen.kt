@@ -118,7 +118,7 @@ fun MainScreen(vm: AppViewModel) {
                 if (searchShown) {
                     val edge = edgePad(d)
                     Box(Modifier.padding(start = edge.start, end = edge.end, top = 10.dp)) {
-                        SearchField(vm.query, { vm.query = it }, startTyping = searchTick)
+                        SearchField(vm.query, { vm.query = it }, startTyping = searchTick, toResults = vm::enterResults)
                     }
                 }
                 StatusStrip(vm, d)
@@ -145,7 +145,7 @@ fun MainScreen(vm: AppViewModel) {
 private fun StatusStrip(vm: AppViewModel, d: Device) {
     val edge = edgePad(d)
     Column(Modifier.fillMaxWidth().padding(start = edge.start, end = edge.end)) {
-        if (vm.tab == Tab.Home) AccountPrompt(vm)
+        if (vm.tab == Tab.Home && vm.query.isBlank()) AccountPrompt(vm)      // not between the search field and its results
         vm.update?.let { u ->
             Spacer(Modifier.height(6.dp))
             Row(

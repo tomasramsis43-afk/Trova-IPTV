@@ -97,7 +97,7 @@ fun AppBar(vm: AppViewModel, d: Device, onArt: Boolean = false) {
             BrandMark(d, compact = !wide, onArt = onArt)
             if (wide) {
                 SectionBar(vm, d, tabs, reqs, onArt, Modifier.weight(1f))
-                SearchField(vm.query, { vm.query = it })
+                SearchField(vm.query, { vm.query = it }, toResults = vm::enterResults)
                 IconBtn(Ic.Mic, { startVoice() })
             } else {
                 Spacer(Modifier.weight(1f))

@@ -20,6 +20,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.composed
@@ -144,9 +147,10 @@ fun PageBtn(
 /**
  * Glass search pill. On touch devices it can fill the available width; on TV it stays compact until used.
  * [startTyping]: raise it (from 0) to put the cursor in the field and open the keyboard, e.g. when a search icon opens the field.
+ * [toResults]: the remote's Down arrow; moves the focus to the first result and says whether there was one.
  */
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false, startTyping: Int = 0) {
+fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false, startTyping: Int = 0, toResults: () -> Boolean = { false }) {
     val d = LocalDevice.current
     // TV: landing on the field with the D-pad only highlights it; typing (keyboard) starts when OK is pressed.
     val remote = d.tv
@@ -154,6 +158,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = 
     var pillFocused by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(!remote) }
     val inputFocus = remember { FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val focused = fieldFocused || pillFocused
     LaunchedEffect(editing) { if (remote && editing) runCatching { inputFocus.requestFocus() } }
     LaunchedEffect(startTyping) {
@@ -165,6 +170,12 @@ fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = 
     val shape = RoundedCornerShape(Radius.pill)
     Row(
         (if (fillWidth) modifier.fillMaxWidth() else modifier.width(w)).height(d.control)
+            // The text field keeps the arrows for its cursor, so Down is taken before it: it always leaves for the results.
+            .then(if (remote) Modifier.onPreviewKeyEvent {
+                if (it.key != Key.DirectionDown) return@onPreviewKeyEvent false
+                if (it.type == KeyEventType.KeyDown && !toResults()) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                true
+            } else Modifier)
             .then(if (remote) Modifier.onFocusChanged { pillFocused = it.isFocused }.clickable { editing = true } else Modifier)
             .glass(shape, focused = focused).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically

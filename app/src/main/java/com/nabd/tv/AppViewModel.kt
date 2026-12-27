@@ -112,6 +112,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Where the remote should land when entering the page: the card you left, else the first card. */
     fun contentEntry(): androidx.compose.ui.focus.FocusRequester? =
         FocusRules.entry(lastFocusKey, besideFocus, firstKey) { it in cardFocus }?.let { cardFocus[it] }
+    /** From the search field: the first result, or the usual card of the page when that one is not on screen. */
+    fun enterResults(): Boolean {
+        // Forget the card used before the search, or the page would send the remote back to it.
+        if (firstKey?.let { it in cardFocus } == true) { lastFocusKey = null; besideFocus = emptyList() }
+        return enterContent()
+    }
     fun enterContent(): Boolean = contentEntry()?.let { runCatching { it.requestFocus(); true }.getOrDefault(false) } ?: false
     internal val gridStates = HashMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>()
     internal val listStates = HashMap<String, androidx.compose.foundation.lazy.LazyListState>()
